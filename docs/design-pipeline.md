@@ -140,3 +140,17 @@ Replay messages use version 1 candle snapshots and metadata with `data_mode: "re
 | `error` | Reports `failed` with a bounded public message. |
 
 Send `{"action":"play","speed":4}` to start or resume at `1×`, `2×`, or `4×`. The server caps each recorded inter-arrival gap at two seconds before dividing it by speed. Pause keeps the remaining delay. Reset returns to `ready` and clears the chart. Speed changes wall-clock pacing only. The server allows four replay sockets per process, with a 45-minute limit and at most 4,096 small commands per socket. A delayed message from a closed socket or a retired coverage request cannot update the current chart.
+
+## Part 4.2 planned extension
+
+The foundation plan starts at published Part 4.1 commit `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f` on `feature/assignment-4-part-2`. See the [implementation plan](part-4-2-implementation-plan.md) for approved schema/API designs, defaults, exact fixtures, and final scope refinements. The current application and runtime database still implement Part 4.1.
+
+| Planned path | Reuse and state boundary |
+| --- | --- |
+| Existing observations and replay prefixes to candles | Keep immutable source/receipt identity, revision order, exchange aggregation, and source-volume evidence. |
+| Completed candles to indicators | Python computes SMA and crossover state, followed by rolling range through a common interface. Warm-up gaps and coverage remain explicit; Part 4.2 omits provisional forming-candle previews. |
+| Manual action to simulated execution | Use one reusable Python execution/accounting function with stable request IDs, one pending manual order, acceptance-time close quantity, next eligible observation fills, and atomic SQLite updates. |
+| Historical snapshot to backtest | A sequential cursor exposes each completed bar's open/fill and close/decision phases. The same confirmed indicators and accounting rules operate against a separate backtest ledger. |
+| SQLite to FastAPI to Vue | Return saved indicator settings, simulated account/order/fill/P&L state, and bounded backtest evidence through HTTP after commits. Keep existing market/replay WebSockets unchanged, defer notification sockets, retire stale HTTP/socket contexts and provide readable equivalents for chart information. |
+
+Pure Part 4.1 replay continues opening the protected original version-1 recording read-only. Normal development never migrates or modifies that file. Migration implementation/checks use verified byte-for-byte disposable copies. Before any separately authorized runtime migration, verify an ignored archival copy and migrate a separate explicit v2 target, keeping copied observations/FKs in that target. Record original, archival, and migrated hashes separately and preserve both recorder/replay compatibility. The 120-second freshness rule applies only to live/constructed manual execution evidence; replay uses its logical receipt-order clock. Part 4.2 omits forming-candle previews. Simulated account resets and backtest reruns retain the original recording and earlier history. This foundation checkpoint produces the design and governance records for later reviewed implementation.

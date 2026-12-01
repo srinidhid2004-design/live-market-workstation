@@ -16,6 +16,14 @@ Assignment 4.1 verified live Yahoo Finance receipt for AAPL and offline replay o
 - Label live data, synthetic sample data, recorded data, and replay data. Separately indicate delayed or stale data, unavailable feeds, complete and incomplete candles, and known, unknown, or unavailable volume.
 - Capture evidence of feed unavailability and recovery when observable. CSV practice uses the instructor's synthetic sample. The graded live-data evidence requires receipt of an actual Yahoo Finance streaming update.
 
+## Assignment 4.2 foundation
+
+Part 4.1 is published through final status commit `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f`. Part 4.2 begins on `feature/assignment-4-part-2` from that synchronized main-branch baseline. The [implementation plan](docs/part-4-2-implementation-plan.md) defines completed-candle SMA/crossover rules, the common indicator interface, a long-only USD simulated account, weighted-average accounting, sequential historical backtesting, the approved design for copy-only schema-v2 migration, HTTP/UI contracts, and offline verification/CI evidence. Its [foundation prompt](prompts/09e-part-4-2-foundation.md) is a student-added supplement.
+
+The student approved this planning and governance foundation with the [final decisions](docs/part-4-2-implementation-plan.md#approved-final-decisions-and-remaining-checkpoint-boundaries). Manual accounts default to $1,000 USD, permit one pending order, and fix a close quantity at acceptance. Required Part 4.2 interactions use HTTP; existing market/replay WebSockets remain unchanged and new notification sockets are deferred. The original version-1 recording stays read-only and unchanged during development; migration work uses verified copies and any writable v2 runtime has a separate explicit path. New indicators, simulated execution, accounting, historical retrieval, migration, and CI implementation begin at later approved checkpoints. The root `report.md` remains the published Part 4.1 submission record. All trading in Part 4.2 will be explicitly simulated, with no broker connection or real orders.
+
+The Part 4.1 initialization/live-writer commands below document the existing workflow and captured evidence. Do not run them against the protected original recording during Part 4.2 development. Separate v2 runtime selection and migration are future implementation work; this checkpoint changes no startup behavior.
+
 ## Stack and prerequisites
 
 | Layer | Planned technology | Checked on this computer |
@@ -146,9 +154,10 @@ For a field explicitly identified as a cumulative session total, volume is the l
 | `backend/` | FastAPI health and synthetic history routes, SQLite recorder, Yahoo message adapter, one-minute candle calculation, backend tests, dependency lock, and ignored local runtime files |
 | `frontend/` | Vue connection interface and synthetic candlestick chart, Vite proxy, pinned manifest, and Chrome SmokeTest |
 | `docs/design-pipeline.md` | Planned data flow and evidence requirements |
+| `docs/part-4-2-implementation-plan.md` | Part 4.2 design decisions, schema/API proposals, acceptance fixtures, and evidence/CI plan |
 | `docs/verification.md` | Commands, expected results, and observed results |
 | `docs/evidence/` | Public screenshots of the live AAPL capture and offline Yahoo replay |
-| `prompts/` | 20 original instructor prompts and student-added [governance](prompts/01a-project-governance-and-version-control.md), [live evidence](prompts/08a-part-4-1-live-evidence.md), and [submission finalization](prompts/08b-part-4-1-submission-finalization.md) checkpoints |
+| `prompts/` | 20 original instructor prompts and student-added [governance](prompts/01a-project-governance-and-version-control.md), [live evidence](prompts/08a-part-4-1-live-evidence.md), [submission finalization](prompts/08b-part-4-1-submission-finalization.md), and [Part 4.2 foundation](prompts/09e-part-4-2-foundation.md) checkpoints |
 | `prompts/data/sample-candles.csv` | Instructor practice sample with three synthetic candles |
 | `handoffs/create-handoff.md` | Handoff instructions |
 | `handoffs/current.md` | Latest checkpoint and next task |
