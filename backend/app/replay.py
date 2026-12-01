@@ -92,6 +92,18 @@ class ReplayCursor:
         return max(0.0, (datetime.fromisoformat(upcoming.receipt_time_utc) - self.evaluated_at).total_seconds())
 
     def advance(self) -> HistoryResponse:
+        self._advance()
+        return self.frame()
+
+    def advance_to(self, position: int) -> HistoryResponse:
+        """Reveal a requested prefix using the same arrivals and render it once."""
+        if type(position) is not int or not self.position <= position <= self.count:
+            raise ReplaySelectionError("Choose a valid replay position.")
+        while self.position < position:
+            self._advance()
+        return self.frame()
+
+    def _advance(self) -> None:
         if self.position == self.count:
             raise ReplaySelectionError("Replay has reached the end of its selection.")
         event_id = self._event_ids[self.position]
@@ -109,7 +121,6 @@ class ReplayCursor:
         assert self.observation is not None
         self.evaluated_at = max(self.evaluated_at, datetime.fromisoformat(self.observation.receipt_time_utc))
         self.position += 1
-        return self.frame()
 
     def complete(self) -> HistoryResponse:
         if self.position != self.count:

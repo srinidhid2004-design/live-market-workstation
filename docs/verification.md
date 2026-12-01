@@ -937,3 +937,116 @@ Refinement checks passed across 75 candidate text files and 99 local links/ancho
 `pip check` returned `No broken requirements found.` Read-only SQLite mode/query_only retained schema 1, integrity `ok`, zero foreign-key violations, 226 observations, maximum ID 226, and SHA-256 `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8`. `git diff --check` passed, netstat found no project listeners, and the index remained empty. Exactly the seven allowed planning files changed. Runtime data/sidecars, dependencies, caches, and generated review output remain ignored and untracked. No provider request, dependency change, or migration occurred.
 
 The revised self-contained normal-PowerShell block uses separate feature `a8798d10b010963d54171e76d5953304bfd1c54b` and main `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f` baselines, verifies actual remote refs, stages only the seven planning paths, checks/displays staged content, verifies the new commit parent/subject/blobs, and pushes only the feature ref. Syntax parsing and all 26 fully stubbed publication cases passed (two valid and 24 adverse cases). Native Git mutations were never invoked by those checks. The block does not amend, rewrite, force-push, or merge. Real publication remains pending student review and manual execution. No staging, commit, push, merge, or feature implementation occurred in this session.
+
+## Prompt 09F - Deterministic SMA and crossover
+
+The newest attachment, `Pasted text(6).txt` (336 lines), was read completely and executed as the [current implementation request](../prompts/09f-part-4-2-sma-implementation.md). Preflight found a clean feature branch/index at `f7f867d5800154c39027d2166e868f270bdf7b35`, with matching actual remote feature ref. Main/origin/main and actual remote main remained `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f`. The original recording matched SHA-256 `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8`. Required instructions/docs/code/tests were reviewed completely before the implementation work. Existing Python 3.14.7/40 pins and Node 24.20.0/npm 11.19.0/eight direct pins/133 applicable installed entries matched their locks. No dependency or environment change occurred.
+
+### Implemented behavior and exact reference
+
+The production SMA module uses exact Decimal-to-Fraction arithmetic and completed-candle prefix sums. Display conversion happens after exact comparisons. Core/API tests independently reproduce every row below with a separate naive Fraction oracle, without production importing the oracle. Batch output and every completed prefix match exactly, including warm-up, sides, signals, and row fingerprints.
+
+| Candle UTC, November 9, 2026 | Close | Short 2 | Long 3 | Retained side | Confirmed crossover | Observed backend result |
+| --- | ---: | ---: | ---: | --- | --- | --- |
+| 14:30 | 13 | Unavailable | Unavailable | Unset | None | Matched |
+| 14:31 | 10 | 11.5 | Unavailable | Unset | None | Matched |
+| 14:32 | 7 | 8.5 | 10 | Below | None | Matched |
+| 14:33 | 13 | 10 | 10 | Below | None | Matched |
+| 14:34 | 19 | 16 | 13 | Above | Upward | Matched |
+| 14:35 | 7 | 13 | 13 | Above | None | Matched |
+| 14:36 | 1 | 4 | 9 | Below | Downward | Matched |
+
+There are exactly two signals, at 14:34 and 14:36 UTC. Separate equality tests cover initially equal pairs, first later non-equal side, retained side through ties, and a subsequent real change. A near-equal Decimal fixture crosses even when both displayed SMA values round to 1.0. Known zero is distinct from null. Partial-coverage completed candles count; missing candles are not synthesized. An extreme forming eighth close creates null short/long values, no crossover/marker, unchanged retained side/completed count, and no changes to the seven completed rows.
+
+The bounded read-only [API contract](design-pipeline.md#prompt-09f-confirmed-sma-and-crossover) adds `GET /api/indicators/values`, bringing public HTTP operations from three to four while preserving both WebSockets. Market history reuses the same server source/evaluation as the chart. Replay uses read-only receipt-prefix reconstruction, original IDs, exact arrival/completion evaluation, and no current-wall-clock freshness test. Tests verify a future correction is absent before its arrival and appears only at the requested revealed prefix. Storage/schema/provider behavior stays unchanged.
+
+Vue adds defaults 5/20, Apply, safe field messages, two labeled lines, two directional markers, warm-up explanation, and an accessible evidence table. It renders server results only. Canonical candle/input/context SHA-256 checks and local generation/abort handling reject stale settings/timeframe/mode/replay/reset/prefix/evaluation results. UTC evaluation matching preserves microseconds. Forming values have no preview. Existing live/replay and volume inspector assertions remain in the browser suite.
+
+### Verification commands and outcomes
+
+| Check | Observed result |
+| --- | --- |
+| Complete backend discovery in normal form, `backend/.venv/Scripts/python.exe -B -m unittest discover -s tests -v` from backend | Managed Windows default asyncio stalled at the first async health test after the candle cases; stopped only that owned session. It is not recorded as a pass. |
+| Complete suite with the established process-local polling loop, `backend/.venv/Scripts/python.exe -B frontend/.cache/run-backend-tests.py` from root | **107 passed in 15.280 seconds**: 79 existing regressions, 14 pure SMA tests, and 14 indicator API tests. The ignored runner changes no application/test source, has a 120-second guard, and applies only to this restricted host. Normal PowerShell uses the standard discovery command. |
+| Pure focused `python -B -m unittest discover -s tests -p test_indicators.py -v` from backend | **14 passed**, final 0.008 seconds. Independent oracle, all prefixes, full precision, equality, forming/partial/gaps/zero, validation, and fingerprints. |
+| Focused API via polling runner modules `tests.test_indicator_routes` | **14 passed in 2.623 seconds**; prior combined API/replay regression also passed. Safe errors, all five intervals, logical replay clock, revisions, read-only/hash/provider assertions, and sequential/seek equality covered. |
+| `python -B -m pip check` in backend/.venv | `No broken requirements found.` |
+| `node --experimental-vm-modules --test frontend/checks/backend-service.test.js frontend/checks/indicator-view.test.js` | **27 passed in 126.396 ms**: 13 existing ownership/cleanup cases and 14 new indicator validation/projection/stale-response cases. |
+| `npm.cmd --prefix frontend run lint` | Passed with zero warnings. |
+| `npm.cmd --prefix frontend run build` | Passed: 24 modules; final marker-layout rebuild 788 ms. |
+| Playwright discovery | Seven tests across three specs, retaining all five earlier tests and adding two SMA flows. Default 45-second tests, the existing scoped 75-second replay bound, and overall 120-second command remain. |
+| Initial focused full-stack attempt, `npm.cmd --prefix .\frontend run test:connection -- indicators.spec.js --global-timeout=120000` | Failed in Vite readiness before browser assertions with `connect EACCES 127.0.0.1:5173`. The initial bind-only probe succeeded, but a follow-up actual connect probe confirmed EACCES. The global setup closed its owned Vite listener. That managed attempt was not a pass; final normal-PowerShell acceptance is recorded below. |
+| Production audit, `npm.cmd --prefix .\frontend audit --omit=dev --cache .\frontend\.cache\npm --fetch-timeout=10000 --fetch-retries=0` | Registry access failed with `ENOTFOUND registry.npmjs.org`; no retry/install/update occurred. Earlier published zero-vulnerability audit remains historical and is not presented as a fresh result. |
+
+Review corrected two integration issues before final checks: row fingerprints are per-prefix rather than full-series hashes, and replay evaluation must follow the original logical clock rather than market wall-clock validation. A bounded capacity probe initially rejected 1,000 selected events with 4,000 context rows because it rendered every discarded prefix; factoring the existing cursor transition and rendering once resolved it in 0.098 seconds. This preserves ordinary replay emissions. A 10,000-row 499/500 pure calculation took 0.259 seconds with exact prefix sums. An independent 2,009-value cross-language decimal-canonicalization probe had zero mismatches, and an actual Python result passed the actual frontend hash/context validator in memory.
+
+Non-failing warnings were Node's experimental VM-modules notice and asyncio slow-task diagnostics in the host-only polling run. These did not change dependencies, tests, or application behavior.
+
+### Browser and final preservation checkpoint
+
+Both supplemental checks used the unchanged new Playwright test bodies in installed Chrome, serving built assets locally through browser routing, forwarding indicator HTTP queries to the production FastAPI app through an ASGI/stdin bridge, and supplying recorded replay frames through the existing routed WebSocket contract. No TCP server or provider connection was needed. Those supplements validated the real Vue/backend calculation boundary; full Vite/Uvicorn acceptance was established separately by the later normal-PowerShell run below.
+
+| Supplemental actual Chrome flow | Final result |
+| --- | --- |
+| Seven-row batch, rendered line colors and marker text, extreme forming eighth, all seven paused replay prefixes | Passed in 5.208 seconds. All table values and crossover timestamps matched the reference. |
+| Field validation, delayed window/timeframe/mode/reset responses, and corrupted fingerprint | Passed in 5.140 seconds. Current settings/context remained protected. |
+| Browser page/console errors and external requests | Zero unexpected errors and zero external HTTP/WebSocket/provider requests in both flows. |
+| Disposable constructed SQLite | Before/after SHA-256 `d1ba43d618e4deb8424a03ef8e2147d1bd2aceabbf7d9598a94cc473b8c458de` matched in both runs; the fixture contains seven observations. The owned bridge/browser and temporary database were removed. |
+
+The managed supplemental commands were `node .cache/09f-browser-offline.mjs` and the same command with `stale`, from frontend. They are ignored host-check helpers, not the clean-checkout test command. Preliminary supplemental-harness attempts exposed an import path error, a child-close event race after successful checks, and an overly broad request-count assertion. The harness now subscribes to child closure immediately; the request check rejects invalid submitted settings while permitting a transient return to the previously applied valid pair. No functional assertion was removed. Visual inspection then showed redundant SMA price-axis titles obscuring the last marker. Removing only those redundant titles kept the accessible legend and made both arrows/text clear; the final lint/build/unit and both Chrome reruns passed.
+
+One [public-safe constructed screenshot](evidence/09f-constructed-sma.png) was retained after visual inspection. It shows the 2/3 lines, upward 14:34/downward 14:36 markers, explicit Constructed test data source, and all seven accessible rows. It contains no private path, credential, personal information, text/EXIF metadata, or runtime secret. Existing Part 4.1 evidence images are unchanged. No screenshot is presented as live Yahoo or full local-stack evidence.
+
+Final audit passed across 20 changed paths (19 text files and one new PNG). All 84 eligible candidate text files passed credential/private-path scans. All 34 Markdown files had balanced fences and 113 local file/anchor links resolved. All 14 candidate JavaScript files passed syntax checks. All 37 pre-change protected raw hashes remained unchanged, including 25 existing prompt files, the original instructor/data materials, governance/plan/disclosure/report, dependency files, both old evidence PNGs, and the original recording. All 22 foundation prompt/data Git blobs also matched. No runtime database/sidecar, environment, dependency directory, log, cache, or generated build/test output was a candidate committed file. The new PNG passed CRC/chunk checks and contains only IHDR/IDAT/IEND chunks.
+
+Read-only final SQLite inspection retained user_version 1, query_only 1, integrity `ok`, zero foreign-key violations, 226 rows/distinct fingerprints/maximum ID, zero sidecars, and unchanged before/after SHA-256 `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8`. Native listener and owned-test-process checks found no listeners on ports 8000/5173, test services, or disposable test directories. `git diff --check` passed, the index is empty, feature HEAD/origin feature remain `f7f867d5800154c39027d2166e868f270bdf7b35`, and main/origin/main remain `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f`. No Git publication occurred. Provider request counts are zero for Yahoo, OpenAI, brokers, and other market providers; both browser supplements recorded zero external requests. The single npm audit attempt failed at DNS and is reported separately from application/provider traffic.
+
+The repeatable full normal-PowerShell command is:
+
+```powershell
+npm.cmd --prefix .\frontend run test:connection -- --global-timeout=120000
+```
+
+It requires ports 8000/5173 free and retains all original health/outage/recovery, volume, recorded update, replay/hash/zero-provider, stale HTTP/socket, and owned-cleanup assertions, plus the new complete SMA/browser checks. No assertion or timeout was weakened to bypass the host restriction. The new browser fixture writes only a clearly labeled disposable constructed database and removes it through owned-process cleanup. This checkpoint does not establish new live/historical Yahoo evidence.
+
+### Prompt 09F AutoLoop - upstream response ownership
+
+The student's subsequent normal-PowerShell run reported **6 passed and 1 failed**. The failure was `SMA validation and request retirement preserve the active settings and replay context`, at `frontend/tests/indicators.spec.js:187`: `apiResponse.json: Response has been disposed`. This is a preliminary failure, not a seven-test pass.
+
+Cycle 1 inspected the interception and the installed Playwright implementation. `route.fetch()` uses the browser context's request context, and `APIResponse.json()` reads its remotely owned body lazily; a missing body or closed target produces the reported disposal error. The application's retirement still aborts its controller and checks the active generation. This particular test deliberately strips the browser fetch signal so a retired response can arrive and exercise those generation checks. Consequently the supplied stack alone does not establish that Vue's abort directly disposed the response. The exact Windows disposal timing could not be reproduced in the managed shell because Vite readiness failed first with loopback `EACCES`. No SMA calculation or application defect was established.
+
+The smallest correction is confined to that test's interception harness: use the independent test-scoped Playwright `request` fixture for the real upstream GET, copy its HTTP status and parsed JSON immediately, and dispose the upstream response before any deliberate hold. Fulfillment receives only that owned status/JSON, with no retained `APIResponse`. Finally, release held responses and await `page.unrouteAll({ behavior: 'wait' })` before fixture teardown, so an active handler cannot outlive its API context. Upstream/read failures continue to fail the test. All existing settings, timeframe, mode, replay/reset, fingerprint, database-hash, browser-error, and zero-external-request assertions remain. Application cancellation, both complete replay runs, suite default 45 seconds, scoped replay 75 seconds, and global 120 seconds are unchanged.
+
+| Cycle 1 check | Observed result |
+| --- | --- |
+| Smallest pre-fix attempt, `npm.cmd --prefix .\frontend run test:connection -- indicators.spec.js --grep "SMA validation and request retirement" --global-timeout=120000` | Vite readiness failed with `connect EACCES 127.0.0.1:5173`, before test assertions. Owned Vite cleanup completed. This did not reproduce or dismiss the reported Windows failure. |
+| Corrected retirement test body in actual Chrome through the production FastAPI ASGI bridge | Passed in **7.616 seconds**. Delayed settings/timeframe/mode/reset results and corrupted fingerprints could not replace the active result. Zero unexpected page/console errors and zero external HTTP/WebSocket requests. |
+| Unchanged seven-row/lines/markers/forming/replay-prefix Chrome flow through that bridge | Passed in **10.527 seconds**, with zero unexpected browser errors or external requests. Both supplements preserved disposable seven-row SHA-256 `d1ba43d618e4deb8424a03ef8e2147d1bd2aceabbf7d9598a94cc473b8c458de`. These are constructed supplements, not full-stack passes. |
+| Ignored host-only route ownership regression, `node --test frontend/.cache/09f-route-ownership.test.mjs` | **8 passed in 84.244 ms**. It extracts the actual interception/cleanup code and checks copied data and HTTP status, disposal before the gate, unchanged corruption targeting, visible GET/JSON/disposal errors, and release/draining of pending handlers. Deterministic fakes provide this narrow lifecycle evidence; they do not replace browser assertions. |
+| Existing focused Node cleanup and indicator checks | **27 passed in 130.747 ms**. Abort/late-response, context retirement, and owned-process cleanup regressions remain intact. |
+| JavaScript syntax, zero-warning ESLint, production build, and pip check | Passed; build transformed 24 modules in **1.09 seconds**. `No broken requirements found.` |
+| Managed complete required command, `npm.cmd --prefix .\frontend run test:connection -- --global-timeout=120000` | Attempted after the corrected supplemental flow passed; stopped in Vite readiness with the same loopback `EACCES`, before any of the seven tests ran. Discovery lists **7 tests in 3 files**. The subsequent normal-PowerShell result below establishes final seven-test acceptance and service cleanup. |
+| Production audit | The previously verified production-only audit remains **zero vulnerabilities**, with unchanged dependency manifests/locks. This shell's new bounded, no-retry audit attempt was blocked by registry `ENOTFOUND`; it is not a fresh audit pass. No install/update occurred. |
+
+Only `frontend/tests/indicators.spec.js`, this verification record, and `handoffs/current.md` were edited for this AutoLoop correction. The existing 20-file Prompt 09F working-tree scope remains. No application/backend source, dependency, schema, provider behavior, runtime recording, protected prompt, or evidence image changed during the correction. No Yahoo/OpenAI/other market-provider request occurred. Node's experimental VM-modules notice remains informational.
+
+Final native listener checks found no listeners on ports 8000 or 5173 and no owned test processes. The protected original recording remains schema 1 with integrity `ok`, zero foreign-key violations, 226 unique observations/maximum ID 226, and identical before/after SHA-256 `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8`. All 37 protected hashes and 22 foundation prompt/data blobs remain unchanged. Safety/private-path checks passed across 84 candidate text files; 34 Markdown files and 114 local links/anchors passed, with no runtime/sidecar/dependency/generated/credential candidates. All 14 candidate JavaScript files passed syntax checks, and `git diff --check` passed. No Git metadata write occurred; the index is empty, feature HEAD/tracking ref remain `f7f867d5800154c39027d2166e868f270bdf7b35`, and main/tracking main remain `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f`.
+
+The corrected harness's normal-PowerShell acceptance command, subsequently verified successfully, was:
+
+```powershell
+npm.cmd --prefix .\frontend run test:connection -- --global-timeout=120000
+if ($LASTEXITCODE -ne 0) { throw 'Seven-test Playwright verification failed.' }
+$remaining = @(Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object LocalPort -In 8000,5173)
+if ($remaining.Count) { throw 'A listener remains on port 8000 or 5173.' }
+```
+
+### Final Prompt 09F normal-PowerShell acceptance
+
+The student supplied the completed normal-PowerShell evidence: **all 7 Playwright tests passed in 46.0 seconds**. The corrected request-retirement test passed. The constructed SMA browser flow matched the exact seven-row 2/3 reference above, both upward/downward markers, forming-candle exclusion, and every replay prefix. Existing health/outage/recovery, recorded-feed updates, stale HTTP/socket rejection, and two-run read-only replay regressions also passed, preserving their browser-error, order, database-hash, and zero-external/provider assertions.
+
+Expected intentional-outage/teardown `ECONNREFUSED` and `ECONNRESET` messages were non-failing. The normal-PowerShell production-only npm audit reported **0 vulnerabilities**. The final listener check found **no listeners on ports 8000 or 5173**. Git status still contained exactly the 20 Prompt 09F files. This supersedes the pending browser/audit status above while retaining the initial managed-shell limitations and preliminary 6/7 disposal failure as history.
+
+This finalization updates only verification/continuity documentation: this record, `handoffs/current.md`, and the repeated pending-result paragraphs in `README.md` and `docs/design-pipeline.md` identified by the consistency check. The successful supplied browser result is used without rerunning the suite or contacting a provider. Application source/test behavior, dependency files, instructor prompts/data, evidence images, runtime recording, and schema are unchanged during finalization. Git publication remains subject to review of the exact feature-only publication block; nothing is staged, committed, pushed, merged, or migrated here.
+
+Finalization checks passed again: 84 candidate text files scanned for credentials/private paths and unsafe generated/runtime/dependency candidates; 34 Markdown files and 116 local links/anchors; all 37 protected raw hashes and 22 foundation prompt/data blobs; read-only SQLite integrity `ok`, no foreign-key violations, 226 unique rows, no sidecars, and the unchanged protected hash. Syntax passed for 25 Python and 14 JavaScript files. `pip check` reported no broken requirements, ESLint passed with zero warnings, the production build transformed 24 modules in 780 ms, and `git diff --check` passed. The index remains empty, the exact 20-file scope and branch refs are unchanged, and no listeners remain on ports 8000/5173. The separate manual publication block requires feature HEAD `f7f867d5800154c39027d2166e868f270bdf7b35` and unchanged local/tracking/actual remote main `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f`, validates actual staged contents and the protected recording, and commits/pushes only the feature branch with subject `Add deterministic SMA and crossover indicators` after student review.

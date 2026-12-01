@@ -26,6 +26,30 @@ The Part 4.1 initialization/live-writer commands below document the existing wor
 
 The original Part 4.2 foundation was committed and pushed as `a8798d10b010963d54171e76d5953304bfd1c54b`. The current documentation-only follow-up begins from that clean synchronized feature commit and leaves main at `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f`. [Activities 3–5 compatibility](docs/part-4-2-implementation-plan.md#part-43-compatibility-informed-by-activities-35) adds planned fill-only position versions, expected-version action validation, immutable evidence, and request-ID outcome retrieval. Part 4.2 remains deterministic; future assessment/tools reuse the same application services and cannot bypass action validation. No model, SDK, key, agent, watchlist, or provider integration is added.
 
+## Confirmed SMA and crossover checkpoint
+
+[Prompt 09F](prompts/09f-part-4-2-sma-implementation.md) implements the first Part 4.2 feature. The existing chart now offers **Short SMA window** (5) and **Long SMA window** (20), **Apply SMA windows**, two named lines, upward/downward crossover markers, and a keyboard-readable **Confirmed SMA evidence** table. Use positive whole-number windows up to 500 with short less than long. The warm-up text gives required and available completed counts; unavailable values remain `Unavailable` and known zero remains zero.
+
+Python calculates exact Decimal/Fraction averages and comparisons from completed closes only. Completed partial-coverage bars count with coverage visible. Equality retains the prior side; the first non-equal comparison establishes a side without a crossover. Forming candles have no confirmed values or markers, and there is no provisional preview. Late rows/revisions affect derived history only at the revealed replay position. These deterministic calculations have no model probabilities or trading behavior.
+
+The read-only `GET /api/indicators/values` uses the same backend history and evaluation context as the chart. Replay requests specify the active selection and revealed position/observation identity. The browser verifies source/mode, interval, windows, evaluation time, replay context, and canonical SHA-256 input/context fingerprints, retiring old requests when those change or the component unmounts. Existing market/replay WebSocket contracts remain unchanged. There are now four HTTP operations and two WebSocket routes; schema 1 and the original recording are unchanged. See the [contract](docs/design-pipeline.md#prompt-09f-confirmed-sma-and-crossover) and [verification](docs/verification.md#prompt-09f---deterministic-sma-and-crossover).
+
+From the project root, run frontend unit/cleanup checks with:
+
+```powershell
+node --experimental-vm-modules --test frontend/checks/backend-service.test.js frontend/checks/indicator-view.test.js
+```
+
+The full deterministic browser command includes the existing five regressions and two new SMA flows, using disposable constructed input and no provider connection:
+
+```powershell
+npm.cmd --prefix .\frontend run test:connection -- --global-timeout=120000
+```
+
+Both new SMA flows passed in installed Chrome with static built assets, routed WebSockets, and production FastAPI responses carried over an in-process ASGI bridge. They verified every 2/3 value and replay prefix, lines/markers, forming exclusion, validation, and stale-response protection. The [constructed-data screenshot](docs/evidence/09f-constructed-sma.png) shows the two lines, both markers, and all seven numeric rows. This is constructed/routed evidence.
+
+The final normal-PowerShell run passed all **7 tests in 46.0 seconds**, including the corrected request-retirement test and all earlier regressions. The production-only audit reported **0 vulnerabilities**, and neither port 8000 nor 5173 had a listener afterward. The earlier managed-shell loopback restriction and preliminary 6/7 failure remain in the [verification history](docs/verification.md#final-prompt-09f-normal-powershell-acceptance). This constructed evidence does not change the earlier published Part 4.1 evidence. Rolling range, saved settings, accounts/P&L, migration, backtesting, historical retrieval, CI, and Part 4.3 remain later checkpoints.
+
 ## Stack and prerequisites
 
 | Layer | Planned technology | Checked on this computer |
@@ -159,7 +183,7 @@ For a field explicitly identified as a cumulative session total, volume is the l
 | `docs/part-4-2-implementation-plan.md` | Part 4.2 design decisions, schema/API proposals, acceptance fixtures, and evidence/CI plan |
 | `docs/verification.md` | Commands, expected results, and observed results |
 | `docs/evidence/` | Public screenshots of the live AAPL capture and offline Yahoo replay |
-| `prompts/` | 20 original instructor prompts and student-added [governance](prompts/01a-project-governance-and-version-control.md), [live evidence](prompts/08a-part-4-1-live-evidence.md), [submission finalization](prompts/08b-part-4-1-submission-finalization.md), and [Part 4.2 foundation](prompts/09e-part-4-2-foundation.md) checkpoints |
+| `prompts/` | 20 original instructor prompts and student-added [governance](prompts/01a-project-governance-and-version-control.md), [live evidence](prompts/08a-part-4-1-live-evidence.md), [submission finalization](prompts/08b-part-4-1-submission-finalization.md), [Part 4.2 foundation](prompts/09e-part-4-2-foundation.md), and [SMA implementation](prompts/09f-part-4-2-sma-implementation.md) checkpoints |
 | `prompts/data/sample-candles.csv` | Instructor practice sample with three synthetic candles |
 | `handoffs/create-handoff.md` | Handoff instructions |
 | `handoffs/current.md` | Latest checkpoint and next task |

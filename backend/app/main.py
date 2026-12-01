@@ -11,6 +11,7 @@ from starlette.datastructures import QueryParams
 
 from .candles import MINUTE
 from .history import load_candles
+from .indicator_routes import indicator_router
 from .market_feed import DataMode, MarketFeed, ObservationProvider
 from .observations import DEFAULT_DATABASE, ObservationStore
 from .replay import ReplayArchive
@@ -89,9 +90,22 @@ def create_app(
             await feed.stop()
 
     application = FastAPI(title="Live Market Workstation", lifespan=lifespan)
+    archive = ReplayArchive(database_path, cumulative_fields=replay_cumulative_fields)
     application.include_router(replay_router(
-        ReplayArchive(database_path, cumulative_fields=replay_cumulative_fields),
+        archive,
         enabled=provider is None, allowed_origins=LOCAL_ORIGINS, utc_pattern=UTC_TIME,
+    ))
+
+    async def market_history(request: Request, selection: Interval, evaluated_at: datetime) -> MarketHistoryResponse:
+        if provider is None:
+            return cast(MarketHistoryResponse, await asyncio.to_thread(synthetic_history, selection, evaluated_at))
+        feed: MarketFeed = request.app.state.market_feed
+        result = await feed.history(selection, evaluated_at)
+        return {**result, "source": feed.source, "data_mode": feed.data_mode}
+
+    application.include_router(indicator_router(
+        archive=archive, market_history=market_history, evaluation_time=_evaluation_time,
+        clock=clock, replay_enabled=provider is None, utc_pattern=UTC_TIME,
     ))
 
     @application.get("/api/health")
@@ -108,11 +122,7 @@ def create_app(
         evaluated_at = _evaluation_time(as_of, clock())
         selection = cast(Interval, interval)
         try:
-            if provider is None:
-                return cast(MarketHistoryResponse, await asyncio.to_thread(synthetic_history, selection, evaluated_at))
-            feed: MarketFeed = request.app.state.market_feed
-            result = await feed.history(selection, evaluated_at)
-            return {**result, "source": feed.source, "data_mode": feed.data_mode}
+            return await market_history(request, selection, evaluated_at)
         except Exception:
             raise HTTPException(status_code=500, detail="Historical candle data is unavailable.") from None
 
