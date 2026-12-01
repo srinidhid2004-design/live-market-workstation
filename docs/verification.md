@@ -96,3 +96,747 @@ Checkpoint date: 2026-11-12 (Eastern time). This student-added checkpoint docume
 | `git --no-optional-locks status --short --branch --untracked-files=all`, `git ls-files --stage`, and `git diff --cached --check` | Verify the complete staged candidate and check its whitespace | The status showed 30 untracked files and zero staged files. The cached diff check exited successfully on the empty index. The staged content, hash, and whitespace checks require a populated index. |
 
 The checkpoint used local inspection, documentation edits, and Git commands. It created no application source, environment, dependency, runtime database, or network service and made no live Yahoo Finance request. Staging and verification of the populated index remain pending. Instructor Prompt 2 is the next implementation task after student authorization.
+
+## Prompt 2 - Local Vue–FastAPI connection
+
+Checkpoint date: 2026-11-12 (Eastern time). The student approved the exact package pins and project-local Python environment.
+
+| Check | Expected | Observed |
+| --- | --- | --- |
+| Git branch, revision, status, and remotes | Clean `feature/assignment-4-part-1` at `474573e`, matching `main`, with zero remotes | Passed before setup. Both refs still point to `474573e` and the index is empty of staged changes. |
+| Approved CPython executable with `-m venv --without-scm-ignore-files .\backend\.venv` | Project-local CPython 3.14.7 environment | Created successfully. The environment contains only bundled pip 26.2.1, and Git ignores it. |
+| Binary-only dry run below | Resolve the approved packages and write a report inside the ignored environment | Exit 1. PyPI DNS resolution failed with `[Errno 11001] getaddrinfo failed`. pip then reported `No matching distribution found for fastapi==0.162.5` after receiving no package candidates. The report and lockfile were not created. Compatibility and dependency resolution remain unverified. |
+| Check ports with `netstat -ano -p TCP` | No listeners on ports 8000 and 5173 following the setup stop | No listeners found on either port. |
+
+```powershell
+$venvPython = '.\backend\.venv\Scripts\python.exe'
+& $venvPython -m pip install --dry-run --ignore-installed --only-binary=:all: --no-cache-dir --disable-pip-version-check --report .\backend\.venv\resolve.json -r .\backend\requirements.txt
+```
+
+Resume at the dry run once PyPI is reachable from the project shell. Then inspect the report and generate the Python lock before installing. Backend imports, `pip check`, the focused health test, npm resolution, lint, build, Playwright, production audit, and all HTTP and browser evidence remain pending. This attempt made no live market-data request.
+
+### Prompt 2A - Bounded PyPI connectivity retry
+
+Verified the expected worktree changes, empty index, feature branch and `main` at `474573e`, and unchanged instructor prompts. The existing environment reported CPython 3.14.7 and only `pip==26.2.1`. The four approved direct pins matched and ports 8000 and 5173 had no listeners.
+
+The single probe attempted to resolve `pypi.org` with Python's `socket.getaddrinfo`, expecting DNS resolution followed by HTTP 200 from the official FastAPI metadata endpoint. DNS returned `gaierror` (Windows error 11001), so the probe skipped HTTPS. The dry run, lock generation, package installation, and application verification remain pending.
+
+### Prompt 2B - Python verification and connection implementation
+
+The explicitly authorized normal PowerShell installation used official PyPI after the project shell's DNS failures. The student reported that DNS succeeded and the official FastAPI 0.162.5 metadata endpoint returned HTTP 200. The project shell verified the resulting files and environment locally.
+
+| Check | Expected | Observed |
+| --- | --- | --- |
+| Compare `backend/requirements.txt`, `backend/requirements.lock.txt`, the ignored resolution report, and installed metadata | Four approved direct pins, 17 resolved wheels, and no unexpected installed packages | All 17 installed application and test dependencies match the lock. The report lists wheels from the official PyPI file host, including Pydantic Core's CPython 3.14 Windows x64 wheel. Bundled pip remains 26.2.1. |
+| Python version, imports, and `pip check` in `backend/.venv` | CPython 3.14.7, approved FastAPI/Uvicorn/Pydantic/HTTPX versions, consistent requirements | Passed. `pip check` reported `No broken requirements found.` |
+| `python -B -m unittest discover -s tests -v` from `backend/`, using the local environment | Health test asserts HTTP 200, JSON content type, and exact body | The test started but produced no result before it was interrupted. It must be rerun. |
+| `node --check` on the five frontend JavaScript files | Parse the entry point, configs, and browser test | All five passed. Vue compilation and lint are pending. |
+| Approved npm install command in README | Resolve exact frontend pins and create `package-lock.json` | One attempt exited 1. DNS returned `getaddrinfo ENOTFOUND registry.npmjs.org` while requesting `@playwright/test`. The manifest and source are present. No lockfile or dependency directory was created. npm wrote its diagnostic log inside the ignored project cache. |
+| Git and port checks | Same feature branch and baseline, empty index, no remote, ports 8000 and 5173 unused | Passed. No development server or browser was launched. |
+
+Resume by running the README's npm installation command in normal PowerShell. Then run the backend test, frontend lint, build, production-only audit, and installed-Chrome SmokeTest. Direct and proxied response bodies, outage and recovery, and console results remain pending.
+
+### Prompt 2 AutoLoop - Verification after manual npm installation
+
+The student reported that the official npm registry returned HTTP 200, normal PowerShell installed 131 packages, and the production-only audit reported zero vulnerabilities. This checkpoint checked the resulting lock and local packages without making registry requests.
+
+The seven direct pins matched the manifest, lockfile, and installed package metadata: `vue@3.5.44`, `vite@7.3.8`, `@vitejs/plugin-vue@6.0.4`, `eslint@9.39.5`, `eslint-plugin-vue@10.8.0`, `vue-eslint-parser@10.4.0`, and `@playwright/test@1.64.1`.
+
+| Check | Expected | Observed |
+| --- | --- | --- |
+| Compare Python lock and installed metadata, import FastAPI/Uvicorn/Pydantic/HTTPX, and run `pip check` | 17 locked packages plus pip 26.2.1 on CPython 3.14.7, with consistent dependencies | All pins matched, all four imports passed, and pip reported `No broken requirements found.` |
+| `node_modules\.bin\esbuild.cmd --version` | Installed esbuild executable runs | Exit 0, version 0.28.2, matching the JavaScript API version. The reported `node install.js` post-install script remains unapproved. |
+| `npm.cmd run lint` | ESLint exits 0 with zero warnings | Passed. The npm support-window warning for ESLint 9.39.5 is an installation warning and did not affect lint. |
+| `npm.cmd run build` | Vite exits 0 and produces `dist/` | Passed with Vite 7.3.8, 10 modules transformed, and HTML, CSS, and JavaScript produced. The build succeeded with the esbuild post-install script unapproved. |
+| Focused backend unittest with a 12-second `faulthandler` deadline | Assert status 200, JSON content type, and exact response bytes | Timed out before reaching the test body. The stack stopped in Windows asyncio's self-pipe setup at `socket._fallback_socketpair` → `accept`. A separate bounded Python loopback probe returned `PermissionError` with Windows error 10013. |
+| `npm.cmd run test:connection` | Vite becomes reachable, then installed Chrome verifies direct and proxied health, outage, recovery, and console | Playwright did not reach the browser assertions. The Vite web-server startup check did not become ready and the run was interrupted. A separate bounded Node loopback probe returned `EACCES` during connect. No HTTP response or browser console was observed. |
+| `netstat -ano -p TCP`, `git status --short --ignored=matching`, and staged/tracked path checks | Both ports released and generated paths ignored, with nothing staged | No listeners on 8000 or 5173 after the interrupted run. The Python environment, npm cache, dependency directory, and build output were ignored. The index contained no staged changes and no generated files were tracked. |
+
+AutoLoop ran one diagnostic pass and zero correction cycles. The backend hang occurred before application code ran, and independent Python and Node probes confirmed loopback access failures in the project shell. Application and test source were left as written. Run the focused backend test and the Chrome SmokeTest from normal PowerShell with loopback access to complete this checkpoint. The expected HTTP 200 body for both endpoints is `{"status":"healthy"}`.
+
+### Prompt 2C - Windows backend-stop assertion
+
+- Normal PowerShell backend unittest, as reported by the student. One test passed in 0.115 seconds with zero failures, including the exact response-body assertion.
+- First Chrome SmokeTest in normal PowerShell, as reported by the student. Uvicorn started. Both `http://127.0.0.1:8000/api/health` and `http://127.0.0.1:5173/api/health` returned HTTP 200 with the exact body `{"status":"healthy"}`. Chrome showed the pending and healthy states.
+- Immediately after the intentional backend stop, the direct request failed with `read ECONNRESET`. The assertion expected only `ECONNREFUSED`, so the run ended before the proxy outage, visible unavailable state, restart, recovery, and final console checks.
+- AutoLoop cycle 1 changed only the post-shutdown assertion to `/ECONN(?:REFUSED|RESET)/`. On Windows, a fresh connection to the stopped server can be refused, while a connection the client reuses can be reset. The pre-start refusal check and all later outage, recovery, console, and cleanup assertions remain intact.
+- `node --check frontend/tests/connection.spec.js` and `npm.cmd run lint` passed, with zero lint warnings. Playwright output paths are ignored. The restricted shell did not rerun the browser test. Full SmokeTest verification remains pending.
+
+From the project root in normal PowerShell, run `npm.cmd --prefix .\frontend run test:connection`.
+
+### Prompt 2D - Completed normal-PowerShell verification
+
+The backend and browser results below are the student's normal-PowerShell evidence. Final local checks used the installed dependencies without registry or loopback requests.
+
+| Check | Observed result |
+| --- | --- |
+| From `backend/`, run `.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v` | `test_health_returns_exact_json` passed. One test ran in 0.115 seconds, result `OK`. The status, JSON content type, and exact response bytes matched. |
+| From the root, run `npm.cmd --prefix .\frontend run test:connection` | One test passed using installed Chrome, in 11.1 seconds total and 4.8 seconds for the test itself. |
+| Healthy path | Uvicorn started on `127.0.0.1:8000`. Both the direct `http://127.0.0.1:8000/api/health` and proxied `http://127.0.0.1:5173/api/health` requests returned HTTP 200 with the exact body `{"status":"healthy"}`. Chrome displayed the pending and healthy states. |
+| Intentional outage | The test stopped FastAPI. Vite returned HTTP 500 and logged the expected upstream `ECONNREFUSED` messages. Chrome displayed `Backend unavailable.` and omitted the healthy JSON. |
+| Recovery and console | The test restarted FastAPI. Both routes returned HTTP 200 and the exact healthy JSON again, and Chrome showed the healthy state. There were zero unexpected page or application-console errors and one expected failed-resource console error during the outage. |
+| Cleanup | The immediate Windows listing showed closed, FIN_WAIT, and briefly retained socket states. The later bounded listening-socket query found no listeners on ports 8000 and 5173. Its process-owner query therefore returned no processes. |
+| Local dependency checks | All 17 Python packages matched the lock, FastAPI/Uvicorn/Pydantic/HTTPX imports passed, and `pip check` reported no broken requirements. All seven approved frontend direct pins matched the manifest, lockfile, and installed tree. |
+| Local syntax, lint, and build | Three Python files compiled in memory, five JavaScript files passed `node --check`, and the Vue single-file component parsed. `npm.cmd run lint` passed with zero warnings, and `npm.cmd run build` passed with 10 modules transformed. |
+| esbuild and npm audit | The direct esbuild CLI returned 0.28.2. The production build passed with the reported `node install.js` post-install script still unapproved. The student's production-only npm audit reported zero vulnerabilities. npm's support-window warning for pinned ESLint 9.39.5 remains non-failing. |
+| Final workspace checks | `git diff --check` and the untracked-file whitespace scan passed. All 20 instructor prompts and the sample CSV matched the starter archive by SHA-256. The credential and private-path scans found no matches in 44 tracked or review-candidate files. No SQLite database or sidecar was found, and the local verification made no Yahoo Finance request. The environment, npm cache, dependency tree, build output, Playwright output, and logs were covered by ignore rules. No generated files were staged or tracked. A local port inventory confirmed zero listeners on 8000 and 5173. |
+| Final Git state | `feature/assignment-4-part-1` and `main` both point to `474573e`. There are no staged changes or remotes. The working tree has four modified documentation files and 14 untracked Prompt 2 files for review. |
+
+#### Failed approaches and revisions for the curated evidence log
+
+| Failed approach | Revision | Verified result |
+| --- | --- | --- |
+| Resolve PyPI and the npm registry from the restricted project shell. PyPI returned Windows DNS error 11001 and npm returned `ENOTFOUND`. | Use explicitly approved normal PowerShell sessions with official PyPI and npm. Retain the exact pins, binary-only Python lock, and npm lockfile. | Both installs succeeded. Local package metadata matched the locks and the approved direct pins. |
+| Run the loopback-dependent tests in the restricted shell. The Python event loop stalled at socket setup and the Vite readiness check could not connect. | Run the backend unittest and installed-Chrome SmokeTest in normal PowerShell with loopback access. | The backend test passed, and Chrome reached the direct and proxied HTTP endpoints. |
+| Expect only `ECONNREFUSED` immediately after deliberately stopping FastAPI. Windows returned `read ECONNRESET`. | Allow exactly the refusal and reset error codes on the post-shutdown direct-request assertion. A new socket can be refused and a reused socket can be reset. Keep the proxy, browser, recovery, console, and cleanup assertions. | The corrected Chrome run passed the complete outage and recovery flow and released both listening ports. |
+
+Prompt 2 verifies local Vue–Vite–FastAPI HTTP connectivity. Yahoo Finance availability, live data, SQLite persistence, candlestick correctness, and WebSocket market streaming remain outside this checkpoint.
+
+## Prompt 3 - Synthetic one-minute CSV history
+
+The starting feature branch was clean at `0954655`. The project had no remote or SQLite file, and Prompt 2's passing health test and Chrome SmokeTest were documented. The instructor archive was verified before editing. This checkpoint made no Yahoo Finance request.
+
+| Check | Observed result |
+| --- | --- |
+| SHA-256 of `prompts/data/sample-candles.csv` and `backend/data/sample-candles.csv` | Both files have SHA-256 `331afdd6729190444595cb8df1a02d3c213e16fc7521400797a110503df2dfa8`. The runtime fixture is a byte-for-byte copy. |
+| From `backend/`, run `.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_history.py -v -k HistoryLoaderTest` | Nine loader tests passed. They covered the sample, ordering, UTC normalization, duplicates, invalid timestamps, nonnumeric and nonfinite prices, invalid volume, impossible OHLC values, headers, and row width. |
+| Compile Python sources in memory and import FastAPI, Uvicorn, Pydantic, HTTPX, and the app | Five Python files compiled, the imports passed, and FastAPI generated the history response schema. Direct handler checks confirmed the sample and the generic HTTP 500 detail for an unreadable file. |
+| `.\.venv\Scripts\python.exe -B -m pip --disable-pip-version-check check` from `backend/` | No broken requirements found. |
+| `npm.cmd run lint` and `npm.cmd run build` from `frontend/` | ESLint passed with zero warnings. Vite built successfully with 10 modules transformed. |
+| Full backend unittest discovery with a 12-second diagnostic deadline | The restricted shell timed out in Windows asyncio's internal socket setup before the unchanged health test reached its assertions. The later normal-PowerShell run is recorded below. |
+| Local TCP loopback probe | The restricted shell returned `PermissionError` with Windows error 10013. The later running HTTP check was performed in normal PowerShell. |
+| Git, ignore, credential, private-path, and fixture checks | `git diff --check` and the untracked-file whitespace scan passed. Credential and private-path scans found no matches in 47 tracked or review-candidate files. All 20 instructor prompts and the source CSV still matched the starter archive by SHA-256. The backend fixture is eligible for tracking, and runtime output remains ignored. No SQLite files or port 8000 listener were found. The feature branch remains at `0954655` and `main` at `474573e`, with no staged changes or remote. |
+
+The second row matched all six fixture values in the loader and the direct handler. Its inclusive UTC interval is `[14:31:00Z, 14:32:00Z)`.
+
+| timestamp | open | high | low | close | volume |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `2026-11-09T14:31:00Z` | 102 | 104 | 100 | 101 | 850 |
+
+### Prompt 3A - Completed normal-PowerShell verification
+
+The student ran the complete suite and verified both endpoints in normal Windows PowerShell 5.1. The results below are from that session.
+
+| Check | Observed result |
+| --- | --- |
+| Complete backend unittest discovery | 12 tests passed in 0.667 seconds. This includes the unchanged health test, nine loader tests, the exact history field and type test, and the safe error test for missing and malformed files. An asyncio diagnostic reported that one task took 0.208 seconds. The task passed. |
+| `GET /api/history` | HTTP 200 with exactly three candles in ascending timestamp order. Every field in every row matched the instructor CSV. |
+| Second HTTP candle | `{"timestamp":"2026-11-09T14:31:00Z","open":102.0,"high":104.0,"low":100.0,"close":101.0,"volume":850}` |
+| `GET /api/health` | HTTP 200 with exact body `{"status":"healthy"}`. |
+| Cleanup | The test server stopped and a final query found no listener on port 8000. |
+| Final local regression checks | Python syntax and imports passed for the five backend source and test files. `pip check` found no broken requirements. Nine focused loader tests passed in 0.145 seconds. Frontend ESLint passed with zero warnings and Vite built 10 modules successfully. |
+| Repeatable command check | Windows PowerShell 5.1 parsed the full block below. Its comparison code accepted three matching fixture rows and rejected an incorrect second-row volume in an offline check. The successful running HTTP evidence is from the student session. |
+| Final workspace checks | `git diff --check` passed. Credential and private-path scans found no matches in 47 files. All 20 instructor prompts and the source CSV still matched the starter archive, and both fixture copies still shared one SHA-256. No SQLite file or listener on port 8000 was found. The local checks made no Yahoo Finance request. Generated output remained ignored and untracked. |
+
+#### Verification-command revisions
+
+| First approach | Revised approach and result |
+| --- | --- |
+| An inline `python -c` wrapper contained nested quotes around the unittest arguments. Windows PowerShell 5.1 stripped the inner quotes when building the native command line. Python treated `unittest`, `discover`, and the other argument values as names and raised `NameError`. | Run `.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v` directly from `backend/`. All 12 tests passed. |
+| The HTTP comparison wrapped `$historyResponse.Content \| ConvertFrom-Json` in `@()`. Windows PowerShell 5.1 produced one nested array object, so the script counted one item. The HTTP response contained three candles. | Assign the decoded JSON directly to `$history` and compare the rows individually. The three rows and all six values of the second candle matched, and the listening port was released. |
+
+Both issues were in the verification commands. The application and tests stayed as implemented in Prompt 3. The endpoint serves synthetic practice data. Live Yahoo Finance connectivity, SQLite persistence, candlestick charting, market-data WebSockets, and replay remain pending.
+
+### Bounded normal-PowerShell check
+
+Run this block from the project root in normal Windows PowerShell with loopback access. It runs the full backend suite and verifies both HTTP endpoints. It requires port 8000 to be free and stops only the Uvicorn process tree it starts.
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+
+    function Get-HistoryListener {
+        $connections = netstat.exe -ano -p TCP
+        if ($LASTEXITCODE -ne 0) { throw 'Could not inspect local TCP listeners.' }
+        $connections | Select-String -Pattern '^\s*TCP\s+\S+:8000\s+\S+\s+LISTENING\s+\d+\s*$'
+    }
+
+    if (Get-HistoryListener) { throw 'Port 8000 already has a listener.' }
+    $fixture = @(Import-Csv -LiteralPath .\prompts\data\sample-candles.csv)
+    if ($fixture.Count -ne 3) { throw 'Expected three instructor fixture rows.' }
+
+    Push-Location .\backend
+    $server = $null
+    try {
+        .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
+        if ($LASTEXITCODE -ne 0) { throw 'Backend unittest discovery failed.' }
+        if (Get-HistoryListener) { throw 'Port 8000 already has a listener.' }
+
+        $server = Start-Process -FilePath (Resolve-Path .\.venv\Scripts\python.exe).Path `
+            -ArgumentList '-B', '-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '8000' `
+            -WorkingDirectory (Get-Location).Path -WindowStyle Hidden -PassThru
+
+        $healthUrl = 'http://127.0.0.1:8000/api/health'
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        $healthResponse = $null
+        do {
+            if ($server.HasExited) { throw 'Uvicorn exited before becoming ready.' }
+            try {
+                $healthResponse = Invoke-WebRequest -UseBasicParsing -Uri $healthUrl -TimeoutSec 2
+            } catch {
+                Start-Sleep -Milliseconds 200
+            }
+        } until ($healthResponse -or $clock.Elapsed.TotalSeconds -ge 10)
+
+        if (-not $healthResponse) { throw 'Uvicorn did not become ready.' }
+        if ($healthResponse.StatusCode -ne 200 -or $healthResponse.Content -cne '{"status":"healthy"}') {
+            throw 'Health response did not match HTTP 200 and the exact JSON body.'
+        }
+
+        $historyResponse = Invoke-WebRequest -UseBasicParsing `
+            -Uri 'http://127.0.0.1:8000/api/history' -TimeoutSec 2
+        if ($historyResponse.StatusCode -ne 200) {
+            throw 'Expected HTTP 200 with the history envelope.'
+        }
+        $envelope = $historyResponse.Content | ConvertFrom-Json
+        if ($envelope.symbol -cne 'AAPL' -or $envelope.interval -cne '1m') {
+            throw 'Expected the default AAPL one-minute history.'
+        }
+        $history = $envelope.candles
+        if ($history.Count -ne 3) { throw 'Expected three history candles.' }
+
+        $culture = [Globalization.CultureInfo]::InvariantCulture
+        $fields = 'close,high,low,open,timestamp,volume'
+        for ($i = 0; $i -lt $fixture.Count; $i++) {
+            $row = $history[$i]
+            $expected = $fixture[$i]
+            if ((($row.PSObject.Properties.Name | Sort-Object) -join ',') -cne $fields) {
+                throw "Unexpected fields in row $($i + 1)."
+            }
+            if ($row.timestamp -cne $expected.timestamp -or
+                ($i -gt 0 -and [string]::CompareOrdinal($history[$i - 1].timestamp, $row.timestamp) -ge 0)) {
+                throw "Timestamp or order mismatch in row $($i + 1)."
+            }
+            foreach ($field in 'open', 'high', 'low', 'close') {
+                if (($row.$field -isnot [ValueType]) -or $row.$field -is [bool] -or
+                    $row.$field -ne [double]::Parse($expected.$field, $culture)) {
+                    throw "Price mismatch for $field in row $($i + 1)."
+                }
+            }
+            if (($row.volume -isnot [int] -and $row.volume -isnot [long]) -or
+                $row.volume -ne [long]::Parse($expected.volume, $culture)) {
+                throw "Volume mismatch in row $($i + 1)."
+            }
+        }
+        if ($history[1].timestamp -cne '2026-11-09T14:31:00Z') {
+            throw 'The second candle did not match the expected minute.'
+        }
+
+        "GET /api/history HTTP 200, three ordered rows match the fixture."
+        $history[1] | ConvertTo-Json -Compress
+        'GET /api/health HTTP 200 {"status":"healthy"}'
+    } finally {
+        try {
+            if ($server -and -not $server.HasExited) {
+                taskkill.exe /PID $server.Id /T /F | Out-Null
+                if (-not $server.WaitForExit(5000)) { throw 'Uvicorn shutdown timed out.' }
+            }
+        } finally {
+            Pop-Location
+            if (Get-HistoryListener) { throw 'Port 8000 still has a listener.' }
+            'Port 8000 released.'
+        }
+    }
+}
+```
+
+## Prompt 4 - Synthetic candlestick and volume chart
+
+Preflight confirmed a clean `feature/assignment-4-part-1` at `c683818`, with the verified health checkpoint `0954655` in its history and `main` at `474573e`. The existing fixture and history route supplied three synthetic one-minute UTC candles. The student ran the proposed install in normal PowerShell with `--ignore-scripts`. The manifest and lockfile added `lightweight-charts@5.3.0` and locked its transitive dependency `fancy-canvas@2.1.0`. No other dependency versions changed.
+
+| Check | Observed result |
+| --- | --- |
+| Import the chart exports from the frontend | `version()` returned 5.3.0. `createChart`, `CandlestickSeries`, and `HistogramSeries` resolved. |
+| Focused backend regression | Nine history loader tests passed. Direct handler checks confirmed the existing health response and the three history rows, including the exact second candle. `pip check` passed. Backend code and fixtures were unchanged. |
+| `npm.cmd run lint` and `npm.cmd run build` from `frontend/` | ESLint passed with zero warnings. Vite production build passed with 19 modules transformed. |
+| Installed Chrome with the production bundle and fixture rows supplied in memory | Three distinct candle bodies, including 14:30 and 14:31, rendered above aligned volume bars. Selecting or hovering November 9, 2026 at 14:31 UTC displayed open 102, high 104, low 100, close 101, and 850 shares. The TradingView link was present and no page errors were observed. |
+| `npm.cmd run test:connection -- --global-timeout=15000` from `frontend/` | The running-app SmokeTest timed out during Playwright web-server setup. A separate local TCP probe returned Windows error 10013. The offline Chrome check used fixture rows in memory. End-to-end rendering over the running Vite proxy remains pending. |
+| Scope and cleanup | Ports 8000 and 5173 had no listeners afterward. All 21 starter archive hashes still matched. `git diff --check` passed. Generated output remained ignored, and the index was empty. |
+
+The first Chrome fixture run exposed a template reference collision: `ref="chart"` resolved to the chart API variable instead of the DOM element. Using a distinct `chartHost` template ref corrected initialization. A second run showed the canvas test was counting price-axis label pixels as candle pixels. Restricting the test to the plot-width canvases corrected the assertion. The repeated fixture check passed.
+
+From the project root in normal PowerShell, run `npm.cmd --prefix .\frontend run test:connection` with ports 8000 and 5173 free. The test starts Vite and Uvicorn, checks the real history response through the chart, and repeats the connection, outage, and recovery checks. The chart displays synthetic practice data.
+
+### Prompt 4 AutoLoop - Favicon console error
+
+The student reported that the normal-PowerShell SmokeTest passed the chart, direct and proxied health, backend outage, and recovery checks. The final console assertion failed because Chrome requested `/favicon.ico` and Vite returned HTTP 404.
+
+Added an inline 32 × 32 SVG favicon to `frontend/index.html`. The explicit icon gives Chrome a local resource without a separate HTTP request. The console assertion and its existing allowance for the intentional health outage were preserved. The first isolated Chrome check decoded the icon but reported a default intrinsic size of 150 × 150. Adding explicit SVG dimensions made the size check pass.
+
+| Check | Observed result |
+| --- | --- |
+| `npm.cmd --prefix .\frontend run test:connection` | The project shell stalled at Vite readiness, before browser assertions. A separate loopback probe returned Windows error 10013. The run was interrupted. A complete post-fix run in normal PowerShell is still pending. |
+| Installed Chrome with the production bundle and intercepted fixture responses | Chrome decoded the inline favicon as 32 × 32 and showed close 101 and volume 850 shares at 14:31 UTC. Chrome recorded no `/favicon.ico` request, page error, or console error during this check. |
+| ESLint and production build | Lint passed with zero warnings. The build passed with 19 modules transformed. |
+| Git and service cleanup | `git diff --check` passed. The final listener check found no listeners on ports 8000 and 5173. |
+
+## Prompt 05 - Yahoo Finance dependencies
+
+Preflight found a clean `feature/assignment-4-part-1` at `c769901`, `main` at `474573e81efca7b4921cd602f4dee7803f804f36`, an empty index, and no remote. The existing `backend/.venv` uses CPython 3.14.7 and pip 26.2.1. The original 17 application pins matched the installed distributions, and `pip check` passed.
+
+The student reported a successful binary-only dry run from official PyPI in normal PowerShell and approved its 19 exact additions. Added `yfinance==1.8.0` and `websockets==17.4` to the declaration. The updated lock contains all 36 pins, including the original 17 at their existing versions.
+
+Run the following from the project root in normal PowerShell to install the approved lock into the existing environment. The expected result is 36 matching application distributions, with the original 17 retained.
+
+```powershell
+.\backend\.venv\Scripts\python.exe -B -m pip --isolated --disable-pip-version-check install --only-binary=:all: --no-cache-dir --index-url https://pypi.org/simple --timeout 5 --retries 0 -r .\backend\requirements.lock.txt
+```
+
+| Check | Observed result |
+| --- | --- |
+| Binary-only install from the complete lock | The single project-shell attempt exited 1. pip returned `No matching distribution found for beautifulsoup4==4.15.0` with no candidates. A DNS check for `pypi.org` returned Windows error 11001. No second install was attempted. |
+| Installed inventory and `pip check` | `pip list --format=freeze` matched the original 17 application pins after the failed attempt. `pip check` reported `No broken requirements found.` |
+| `.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_history.py -k HistoryLoaderTest -v` from `backend/` | All nine loader tests passed in 0.120 seconds. |
+| Direct Python handler checks | The health handler produced `{"status":"healthy"}`. The history handler produced three ordered synthetic candles with the exact 14:31 UTC row, including close 101 and volume 850. |
+
+### Prompt 05 - Bounded AAPL check
+
+The student completed the locked binary wheel installation in normal PowerShell. The project interpreter was confirmed as `backend/.venv/Scripts/python.exe` with CPython 3.14.7 and pip 26.2.1. `importlib.metadata.distributions()` matched all 36 application pins by normalized package name and exact version. `from yfinance import WebSocket` succeeded, the imported versions were yfinance 1.8.0 and websockets 17.4, and `python -B -m pip --disable-pip-version-check check` reported `No broken requirements found.`
+
+The complete backend discovery command, `.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v` from `backend/`, reached a 20-second deadline with the default Windows asyncio loop. An initial diagnostic runner using a named pipe also failed to start the async tests successfully. The successful process-local runner replaced the loop's TCP wake-up socket with short polling for queued callbacks and ran discovery on a worker thread. This ran all 12 existing tests, including the in-process ASGI route tests, without editing tests or application code. All 12 passed in 0.690 seconds before the network check and in 0.236 seconds afterward. Use the standard discovery command in normal PowerShell.
+
+#### Restricted project shell attempt
+
+| Check | Expected | Observed |
+| --- | --- | --- |
+| `netstat.exe -ano -p tcp` before the probe | No listeners on 8000 or 5173 | Both ports were free. |
+| `.\backend\.venv\Scripts\python.exe -B -` from the project root, with the one-shot probe supplied on stdin | Call `yfinance.WebSocket(verbose=False).subscribe("AAPL")` once and listen for one qualifying AAPL update | The one connection attempt started at `2026-11-13T04:40:16.275599Z` and ended at `2026-11-13T04:40:16.280076Z`. DNS resolution for `streamer.finance.yahoo.com` failed with `gaierror` 11001. The WebSocket never opened. The subscription could not be sent. |
+| Probe bounds and output | Five-second handshake timeout, 20-second receive deadline measured from probe start, two-second close timeout, and a 28-second worker watchdog. No retry or redirect follow-up. Emit only normalized evidence. | The attempt ended before any timeout. No price, provider timestamp, receipt timestamp, or volume was observed. There was no payload to retain or print. |
+| Probe cleanup and `netstat.exe -ano -p tcp` afterward | Probe process exits, with no probe TCP entries or project port listeners | The worker exited. No probe TCP entries or listeners on 8000 or 5173 remained. |
+
+#### Separately authorized normal-PowerShell attempt
+
+The student ran the approved one-shot probe from the project root in normal PowerShell using `.\backend\.venv\Scripts\python.exe -B -`. The command used yfinance's synchronous WebSocket client, one AAPL-only subscription, a 25-second overall bound, and no retries. The exact output was:
+
+```json
+{"outcome": "timeout", "dns_resolved": true, "websocket_opened": true, "ticker": "AAPL"}
+```
+
+DNS resolution for `streamer.finance.yahoo.com` succeeded and the Yahoo Finance WebSocket opened. No qualifying AAPL update arrived within the bound. The probe ended without a price, source timestamp, backend receipt timestamp, volume, or retry. The later integrated run verified actual AAPL receipt. See [Supplemental Prompt 08a](#supplemental-prompt-08a---bounded-live-evidence).
+
+#### Final regression and cleanup
+
+| Check | Observed result |
+| --- | --- |
+| Installed lock and `pip check` | All 36 pinned distributions matched `backend/.venv`. `yfinance==1.8.0`, `websockets==17.4`, and the WebSocket import were verified. pip reported `No broken requirements found.` |
+| Complete backend discovery | All 12 tests passed in 0.280 seconds with the process-local asyncio runner described above. |
+| `npm.cmd --prefix frontend run lint` | ESLint passed with zero warnings. |
+| `npm.cmd --prefix frontend run build` | Vite 7.3.8 built the production bundle and transformed 19 modules. |
+| Process and TCP cleanup | `Get-Process` found no running Python or Node processes. `netstat.exe -ano -p tcp` found no project listeners on 8000 or 5173 and no remaining probe connection. |
+| `git check-ignore` and `git ls-files` | The virtual environment, dependencies, caches, build output, and local test artifacts remain ignored and untracked. |
+
+## Prompt 06 - SQLite observation recorder
+
+Preflight found a clean `feature/assignment-4-part-1` at `0fe1358`, `main` at `474573e81efca7b4921cd602f4dee7803f804f36`, an empty index, and no remote. The identity and revision policy was documented before implementation. The existing Python 3.14.7 environment provided SQLite 3.50.4. The checks used constructed data and made no Yahoo connection.
+
+| Check | Expected | Observed |
+| --- | --- | --- |
+| `python -B -m app.observations --db <disposable-path>` twice using `backend/.venv` | Create schema version 1 and reopen it idempotently | Both processes reported `Observation database ready (schema version 1).` The test suite also verified unchanged bytes on reopen. |
+| Recorder unittest discovery from `backend/` with `-p test_observations.py -v` | Verify schema version, foreign keys, deduplication, revisions, source and receipt ordering, persistence, unsupported-version refusal, invalid-input rollback, and the Yahoo adapter | All 12 tests passed in 0.402 seconds. Foreign keys were enabled on each tested connection. The invalid write rolled back and a subsequent write succeeded. |
+| Complete backend unittest discovery from `backend/` | Pass the recorder tests and existing health and synthetic-history checks | All 24 tests passed in 0.622 seconds using the process-local asyncio test runner documented in Prompt 05. The runner substitutes polling for the restricted Windows shell's TCP wakeup socket. |
+| Installed yfinance descriptor comparison | Match the adapter allowlist to the pinned release | The adapter covers all 33 decoded `PricingData` field names. |
+| `.\backend\.venv\Scripts\python.exe -B -m pip --disable-pip-version-check check` | No broken requirements | Passed. No dependency was added or changed. |
+| `npm.cmd --prefix frontend run lint` and `npm.cmd --prefix frontend run build` | Zero ESLint warnings and a successful production bundle | Both passed. Vite 7.3.8 transformed 19 modules. |
+| `git diff --check`, whitespace check for new files, and credential and private-path scans | No whitespace errors, credential-pattern matches, or private absolute paths in the changes | Passed. |
+| Runtime, ignore, and listener checks | No database or sidecars remain. Runtime paths are ignored and project ports are free. | Passed. Git ignores the default database path and its sidecars, the virtual environment, dependencies, and build output. Ports 8000 and 5173 had no listeners. |
+
+### Constructed observation and restart demonstration
+
+A Python backend writer process submitted the following three inputs in order. All were labeled `constructed_test`. Each used ticker `AAPL`, test event ID `constructed-event-1`, and source timestamp `1794234600123` ms (`2026-11-09T14:30:00.123000Z`). The test source supplied `day_volume` as `"5000"` and `last_size` as `0` without assigning volume semantics.
+
+| Input | Receipt time (UTC) | Price | Returned ID | Inserted | Stored rows |
+| --- | --- | ---: | ---: | --- | ---: |
+| First observation | 14:30:02 | 100.0 | 1 | Yes | 1 |
+| Exact repeat | 14:30:03 | 100.0 | 1 | No | 1 |
+| Verified revision | 14:30:04 | 101.0 | 2 | Yes | 2 |
+
+After the writer exited, a fresh Python backend process reopened the same disposable database and read these rows in receipt order:
+
+| Observation ID | Price | Receipt time (UTC) | Revises | Selected source evidence | Fingerprint |
+| ---: | ---: | --- | ---: | --- | --- |
+| 1 | 100.0 | `2026-11-09T14:30:02.000000Z` | — | `{"currency":"USD","test_revision":1}` | `90867022bb70ed97c5b5ff5af00225fb6c42d4485d9251cdf6553b9a076d652c` |
+| 2 | 101.0 | `2026-11-09T14:30:04.000000Z` | 1 | `{"currency":"USD","test_revision":2}` | `5de297c499d635d61c6197a1d836c849175124496fcae41e9a084b2ab7bfce9b` |
+
+Historical reads retained the earlier price. The repeat returned ID 1 without creating a countable row or changing its receipt time. The current-only read returned ID 2. The writer and reader used separate Python processes without starting the HTTP service. The disposable database and its directory were removed afterward.
+
+## Prompt 07 - One-minute candles
+
+Preflight found a clean `feature/assignment-4-part-1` at `54da86d`, `main` at `474573e81efca7b4921cd602f4dee7803f804f36`, an empty index, and no remote. The checkpoint used constructed observations in disposable SQLite databases, without a Yahoo request or access to the default runtime database.
+
+The instructor fixture for November 9, 2026 used a 14:59:59 UTC baseline of 1000 and three in-minute cumulative totals of 1004, 1009, and 1011. The 15:00 UTC candle volume was `1011 - 1000 = 11`.
+
+| Constructed scenario | UTC evaluation time | Expected O/H/L/C/V and completion | Observed |
+| --- | --- | --- | --- |
+| All observations before the boundary | `15:00:59.999999` | `100/103/100/101/11`, false | Matched |
+| All observations at the boundary | `15:01:00` | `100/103/100/101/11`, true | Matched |
+| 15:00:20 observation still pending | `15:01:00` | `100/101/100/101/11`, true | Matched |
+| 15:00:20 observation delivered late | `15:01:01` | `100/103/100/101/11`, true | Matched |
+
+Each scenario checked timestamp `2026-11-09T15:00:00Z`, the exact six market-data keys, and separate `is_complete`. A verified correction changed price 103 to 98, giving high 101 and low 98 while the original 103 remained available in historical reads. A separate test moved a corrected observation across a minute boundary and confirmed the old empty candle disappeared.
+
+| Check | Expected | Observed |
+| --- | --- | --- |
+| Complete backend unittest discovery from `backend/` | Pass candle, recorder, health, and synthetic history tests | All 41 tests passed in 1.965 seconds using the process-local asyncio test runner documented in Prompt 05. The 17 candle tests cover the fixture, late arrival, revisions, duplicate exclusion, equal-time ordering, missing and invalid volume, resets, zero volume, empty minutes, source and ticker isolation, and UTC boundaries. |
+| `.\backend\.venv\Scripts\python.exe -B -m pip --disable-pip-version-check check` | No broken requirements | Passed. No dependency was added or changed. |
+| `npm.cmd --prefix frontend run lint` and `npm.cmd --prefix frontend run build` | Zero ESLint warnings and a successful production bundle | Both passed. Vite 7.3.8 transformed 19 modules. |
+| Git, credential, private-path, generated-file, and runtime-database checks | No whitespace errors, credential or private-path matches, or tracked generated files | Passed, including whitespace checks on new files. The disposable databases were removed and no runtime database or sidecars remained. Ports 8000 and 5173 had no listeners. |
+
+## Prompt 07A - Regular-session timeframes
+
+Resumed on `feature/assignment-4-part-1` at `b9ed96c` with the two approved dependency-file edits, an empty index, no remote, and `main` at `474573e81efca7b4921cd602f4dee7803f804f36`. Normal PowerShell installed the four approved wheels after the restricted shell failed to resolve PyPI (Windows error 11001). Before source edits, all 40 installed distributions matched the lock, `exchange_calendars` imported at version 4.13.2, and `pip check` passed. The 36 original pins were preserved.
+
+| Deterministic calendar check | Observed |
+| --- | --- |
+| `get_calendar("XNAS")` | Calendar name `XNYS`, the shared regular U.S. equity schedule with no separate Nasdaq-specific exception calendar |
+| Regular session, November 9, 2026 | 14:30–21:00 UTC, 390 minutes |
+| Thanksgiving, November 26, 2026 | No regular session |
+| Early close, November 27, 2026 | 14:30–18:00 UTC, 210 minutes |
+| March 6 to March 9, 2026 | 09:30 New York open shifted from 14:30 UTC to 13:30 UTC |
+
+| Candle check | Observed |
+| --- | --- |
+| Three instructor minutes in `5m` | `2026-11-09T14:30:00Z`, O/H/L/C/V `100/105/99/104/3550`, partial 3/5 |
+| Same minutes in `1d` | Same timestamp and values, partial 3/390 |
+| Add 14:35 UTC and next session open | Second five-minute window at 14:35, same first daily candle with 4/390, and a new daily candle at the next open |
+| Hour alignment and early close | `14:30`, `15:30`, and `17:30` buckets; the last early-close bucket expected 30 minutes and completed at 18:00 UTC |
+| Cutoff, late receipt, revision, unknown volume, and malformed input | The snapshot excluded later minutes and used the earlier revision before its correction arrived. Unknown volume propagated as `null`; a known zero stayed `0`. Unsupported or malformed requests returned bounded 422 responses. |
+
+| Verification | Observed |
+| --- | --- |
+| Complete backend unittest discovery | All 52 tests passed with the process-local asyncio runner documented in Prompt 05, including health, recorder, synthetic history, and one-minute candle regressions. The pinned calendar emitted a pandas deprecation warning during schedule construction. |
+| `npm.cmd --prefix frontend run lint` and `npm.cmd --prefix frontend run build` | ESLint passed with zero warnings and the production bundle built successfully. |
+| Offline Chrome chart check | Intercepted requests served the built bundle and the fixture envelope. Chrome showed the three chart choices, the original 14:31 values, and the difference between unavailable and zero volume. No page errors were observed. |
+| `npm.cmd --prefix frontend run test:connection -- --global-timeout=15000` | Timed out during Vite setup before assertions. Repeat `npm.cmd --prefix frontend run test:connection` in normal PowerShell with loopback access. |
+| `git diff --check` and safety scans | Passed. The changed content had no credential-pattern or private-path matches. Generated files remained ignored and untracked. No runtime database or sidecars remained, and ports 8000 and 5173 had no listeners. No Yahoo request was made. |
+
+## Prompt 08 - Market feed WebSocket
+
+The original precheck confirmed a clean `feature/assignment-4-part-1` at `3bbe00f`, `main` at `474573e81efca7b4921cd602f4dee7803f804f36`, an empty index, and no remote. Verification resumed with the Prompt 08 edits in the working tree. No dependency files changed and no Yahoo request was made. The mock feed used constructed AAPL observations and disposable SQLite databases.
+
+| Check | Expected | Observed |
+| --- | --- | --- |
+| Installed metadata compared with `backend/requirements.lock.txt` and `.\backend\.venv\Scripts\python.exe -B -m pip check` | All 40 pins match, with no broken requirements | 40 of 40 matched. `No broken requirements found.` |
+| `.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v` from `backend/` | All backend regressions pass | 67 tests passed in 7.629 seconds with the process-local Windows asyncio polling runner described in Prompt 05. An initial runner variant hit Windows error 10022 when selecting on an empty descriptor set. Polling briefly when the set is empty resolved it. The runner made no project source edits. |
+| In-process FastAPI WebSocket tests | History/snapshot parity, timestamp upserts, persistence before publication, deduplication, unknown volume, independent socket and feed states, one provider for two clients, bounded errors, and shutdown cleanup | Passed. Tests covered late observations, verified corrections, revisions moving between intervals, injected-clock staleness and completion, outage and recovery, and a timed-out snapshot read joined during shutdown. Out-of-calendar source observations remained auditable and valid candles stayed available. |
+| Yahoo adapter tests using a fake transport | One AAPL subscription, selected fields, no retry, and close on cancellation | Passed. The tests made no network connection. |
+| `npm.cmd --prefix frontend run lint` and `npm.cmd --prefix frontend run build` | Zero ESLint warnings and a production build | Passed. Vite 7.3.8 transformed 20 modules. |
+| `npm.cmd --prefix frontend run test:connection -- --list` | Discover all three browser tests | All three were listed. |
+| `node node_modules/playwright/cli.js test --global-timeout=15000` from `frontend/` | Run the full browser SmokeTest with Vite and Uvicorn | Exited during Vite setup before browser assertions. A local Node TCP check bound to loopback, but the connection attempt returned `EACCES`. See the completed normal-PowerShell run below. |
+| `git diff --check` and checks on new files | No whitespace errors, credential-pattern matches, or private absolute paths | Passed across all 16 changed files. |
+| `git check-ignore`, `git ls-files`, and process and TCP scans | Generated paths remain ignored and untracked. Test databases, sidecars, and services are gone. | Passed. `backend/data` contains only the sample CSV. Ports 8000 and 5173 have no TCP entries, and no Python, Node, Chrome, or esbuild process remains from the checks. One empty test directory from the interrupted run remains in `backend/`. |
+
+### Constructed observation trace in Chrome
+
+The recorded demo ran in-process through FastAPI HTTP and WebSocket handlers. The Chrome check routed the built Vue app to the captured HTTP responses and WebSocket messages. The injected source advanced from a 100 close to a 103 close within the same candle. The updated message carried observation ID 2, with source and receipt time `2026-11-09T14:30:30Z`. A SQLite read confirmed ID 2 and price 103. Chrome displayed the new close with a single candle and unavailable volume. During the injected outage, the last close stayed visible, the WebSocket remained **Connected**, and upstream became **Unavailable**. Recovery added a close of 104 in the next minute and displayed the first candle as **Complete** and the new one as **Forming**.
+
+The routed Chrome checks also verified the synthetic chart, mocked backend outage and recovery, timeframe selection, rejection of delayed history and retired socket data, and bounded reconnect. The first recorded-browser run exposed an overly scoped Playwright locator, which was corrected. The offline Playwright CLI reached its runner teardown deadline after all assertions passed. A direct rerun using Playwright's Chrome API (`node .cache/prompt08-offline-runner.mjs` from `frontend/`, with an isolated test harness and captured fixture) exited 0 with all three checks passing and no unexpected page or console errors.
+
+### Browser SmokeTest AutoLoop
+
+The student reported that the full normal-PowerShell SmokeTest passed two of three tests. The synthetic chart test displayed `Unavailable` for the modified 14:30 UTC candle. The next assertion expected `0 shares` at 14:31 UTC and received `1,500 shares`, the volume of the unmodified 14:32 UTC candle. The Playwright failure artifact confirmed the mismatch.
+
+An offline Chrome reproduction held the first chart layout frames and used the modified HTTP response with a local WebSocket route that sent no messages. Playwright's original index selection returned option `1794234660` (14:31 UTC) and the inspector showed `0 shares`. Releasing the frames emitted Lightweight Charts crosshair callbacks without a mouse or touch event. One moved the inspector to option `1794234720` (14:32 UTC), which displayed `1,500 shares`. A viewport resize reproduced the same selection change separately. The HTTP rows and socket responses stayed fixed during both reproductions.
+
+AutoLoop cycle 1 changed the chart inspector to accept crosshair selection only from callbacks with a mouse or touch `sourceEvent`. The SmokeTest now modifies the HTTP rows by timestamp, selects both options by Unix-second value, and checks the selected value and displayed volume. The isolated reload intercepts the WebSocket locally without forwarding it or sending a snapshot. The original unmodified history, chart rendering, and real WebSocket assertions still run before that reload.
+
+| Check | Observed |
+| --- | --- |
+| Focused offline Chrome check with an in-memory Vite build and the captured FastAPI fixture | Passed. Chrome showed `Unavailable` at 14:30 and `0 shares` at 14:31. The 14:31 selection and OHLCV stayed stable after releasing the initial layout frames and resizing from 1280 to 710 pixels. A real pointer move still changed the selected candle. One mocked socket was opened and no unexpected page or console errors occurred. |
+| `npm.cmd --prefix .\frontend run lint` and `npm.cmd --prefix .\frontend run build` | Passed. ESLint reported zero warnings. Vite transformed 20 modules. |
+| `npm.cmd --prefix .\frontend run test:connection -- --global-timeout=18000 --output=.cache/prompt08-autoloop-results` | The restricted shell timed out during Vite setup before assertions. An independent Node loopback connection probe returned `EACCES`. |
+| `git diff --check` and `netstat.exe -ano -p tcp` | Passed. Ports 8000 and 5173 had no listeners after the attempt. No test process remained. |
+
+### Final normal-PowerShell SmokeTest
+
+The student ran `npm.cmd --prefix .\frontend run test:connection` from the project root in normal PowerShell after the AutoLoop fix. All three Playwright tests passed in 24.0 seconds.
+
+| Test | Observed |
+| --- | --- |
+| Local connection, health, backend outage, and recovery | Passed. The chart displayed `Unavailable` for unknown volume and `0 shares` for the 14:31 UTC candle with known zero. |
+| Recorded input and upstream recovery | Passed. The chart close moved from 100 to 103 and persisted observation ID 2 was verified. The browser WebSocket stayed connected while upstream became unavailable. Recovery added the next candle. |
+| Timeframe switching | Passed. The chart rejected delayed HTTP responses and updates from retired WebSockets. |
+
+Chrome reported no unexpected application-console errors. The failed-resource entry came from the intentional backend-outage request. Vite logged `ECONNRESET` during WebSocket teardown, and the run passed. The immediate listener check briefly showed port 5173. A later bounded check found no listeners on ports 8000 or 5173. The remaining TCP rows were closed, `TIME_WAIT`, or `FIN_WAIT`. No process required manual termination.
+
+The SmokeTest used synthetic and constructed inputs and made no Yahoo request.
+
+### Live check gate
+
+Prompt 05 established Yahoo DNS and WebSocket connectivity in normal PowerShell and timed out before receipt. The later separately authorized market-hours run verified the opt-in observation-to-chart path with a persisted AAPL update. See [Supplemental Prompt 08a](#supplemental-prompt-08a---bounded-live-evidence).
+
+## Prompt 09 - Read-only SQLite replay
+
+Preflight found a clean `feature/assignment-4-part-1` and empty index at `fd1df32ffdc1e6b1ec786a2174e6bf3edda85ac6` (`Stream market candles to dashboard`). `main` was `474573e81efca7b4921cd602f4dee7803f804f36`. There was no remote, listener on ports 8000 or 5173, or tracked SQLite file or sidecar. The full `prompts/` tree matched the foundation commit. All 40 Python pins and 133 applicable frontend package versions matched the locks. The remaining 50 frontend entries were optional packages for other platforms.
+
+### Constructed session and independent expectation
+
+The fixture uses `constructed_test` observations for AAPL on November 9, 2026. `day_volume` is explicitly defined as cumulative shares for this fixture. The selected receipt range is `[14:30:00Z, 14:32:00Z)`. ID 1 supplies the pre-minute baseline and is outside the playback range.
+
+| ID | Source UTC | Receipt UTC | Price | Cumulative shares | Role |
+| --- | --- | --- | ---: | ---: | --- |
+| 1 | 14:29:55 | 14:29:59 | 99 | 1,000 | Baseline |
+| 2 | 14:30:05 | 14:30:06 | 100 | 1,000 | First selected observation |
+| 3 | 14:31:04 | 14:31:05 | 110 | Unknown | Next minute |
+| 4 | 14:30:40 | 14:31:07 | 109 | 1,000 | Late arrival with verified event identity |
+| 5 | 14:30:40 | 14:31:09 | 98 | 1,000 | Independent observation at the same source time |
+| 6 | 14:30:40 | 14:31:11 | 105 | 1,000 | Verified correction of ID 4 |
+
+The fixture inspector queries SQLite directly. For the final 14:30 minute, it excludes the superseded row and orders current rows by source time and ID, yielding IDs 2, 5, and 6. The last is ID 6 at 105. Its cumulative 1,000 minus the baseline 1,000 gives 0 shares. The 14:31 row closes at 110 with unknown volume. The fixture has six saved rows and schema version 1. Its SHA-256 before replay was `824796bdb1735671dc73e27214e514829bc5500ab68627db2a250dc79778382a`.
+
+### Replay results
+
+The in-process FastAPI tests opened the app without an upstream provider. Chrome used the production Vue bundle with its HTTP and WebSocket requests routed to that app over a local test harness. Playback paused after ID 2 for longer than the maximum scheduled gap, resumed at 4×, and finished. A reset cleared the chart. The second run emitted the same frames and finished with the same candles. The backend tests also compared two full runs at 4× and 2×.
+
+| Evidence | First run | Second run |
+| --- | --- | --- |
+| Emitted observation IDs | `2, 3, 4, 5, 6` | `2, 3, 4, 5, 6` |
+| 14:30 candle closes at each step | `100, 100, 109, 98, 105` | `100, 100, 109, 98, 105` |
+| Final 14:30 OHLC and displayed volume | `100/105/98/105`, `0 shares` | `100/105/98/105`, `0 shares` |
+| Final 14:31 close and displayed volume | `110`, `Unavailable` | `110`, `Unavailable` |
+| SQLite after replay | Six rows, schema version 1, same SHA-256 | Six rows, schema version 1, same SHA-256 |
+
+ID 4 arrived after the 14:31 candle appeared, then changed the earlier 14:30 candle. ID 5 remained independent at the same source time. ID 6 replaced ID 4, so the high fell from 109 to 105 and the low remained 98. Both candles were complete at the selection end. An empty selection displayed `No recorded observations exist for this selection.` The backend Yahoo provider call count was zero, and Chrome made no external request during the replay check. These results are for the constructed fixture. See the separate [offline replay of the Yahoo capture](#offline-replay-of-the-yahoo-capture).
+
+### Preliminary verification
+
+| Check | Observed |
+| --- | --- |
+| Focused candle and replay tests | All 17 existing candle tests passed. The initial 10 replay tests passed, covering selection, empty and missing databases, URI and `query_only` enforcement, receipt ties and clock rollback, pause and resume, repeatability, and rejection while a provider is configured. The final suite added WAL refusal and a five-minute exchange-alignment assertion. |
+| `./.venv/Scripts/python.exe -B -m unittest discover -s tests -v` from `backend/` | All 79 tests passed in 18.433 seconds. The restricted shell used the process-local polling loop through `IsolatedAsyncioTestCase.loop_factory` in place of the Windows socket-pair loop. No application or test file contains that workaround. The first focused runner used the deprecated asyncio event-loop policy API. The final run used `loop_factory` and emitted one non-failing asyncio slow-task diagnostic. A separate timeframe run reported the pinned calendar's pandas deprecation warning. |
+| `backend/.venv/Scripts/python.exe -B -m pip check` | `No broken requirements found.` |
+| Frontend tests, lint, and build | Playwright listed five tests across two specs. The three routed Prompt 08 Chrome regressions and the new stale-response and retired-socket test passed. ESLint passed with zero warnings. Vite 7.3.8 built 23 modules. |
+| Chrome routed to the in-process replay API | The preliminary harness matched `Paused` case-sensitively while the status was `Replay paused.`. Correcting the harness assertion allowed the full check to pass with no page or console errors. The separate stale-response harness also passed after its socket listener was attached to the actual routed instance. |
+| `npm.cmd --prefix .\frontend run test:connection -- --global-timeout=20000 --output=.cache/prompt09-playwright` | The restricted shell timed out during Vite setup and teardown before browser assertions. A bounded TCP probe returned `EACCES` on loopback. The environment also logged a non-failing `NO_COLOR` warning. |
+| `git diff --check` and workspace scans | No whitespace failures, credential or private-path matches in the new or changed files, tracked dependencies or generated artifacts, runtime SQLite files or sidecars, or project port listeners. Dependency manifests, locks, and instructor prompts match their preflight versions. |
+
+### Replay browser AutoLoop
+
+The student reported three normal-PowerShell runs with four of five tests passing. The two-run replay test stopped at exactly 45.0 seconds each time because the suite's per-test deadline was 45 seconds. The 120-second global deadline applies to the run. After the timeout the old cleanup attempted an HTTP request with the disposed Playwright request fixture, producing `Target page, context or browser has been closed`. The failed run left Vite listening on port 5173. A fresh listener check before editing found both ports free, so there was no listener PID to inspect or stop.
+
+The saved failure snapshot showed Replay still ready, the range filled, and the socket disconnected. A focused Chrome check against the Vue bundle found zero matches for `getByLabel('Playback speed', { exact: true })` and one for the exact accessible combobox name. The test now uses the combobox locator. It sets its own 75-second deadline to allow Windows startup, the 2.2-second pause check, both replay runs, and repeated SQLite inspections. The suite default stays 45 seconds and the full-run command remains bounded at 120 seconds. The replay, database, accessibility, console, and stale-update assertions are preserved.
+
+Cycle 1 moved Uvicorn teardown into a separate fixture timeout slot. At that stage, closing the worker's stdin pipe signaled the Python interpreter to stop. Cycle 3 restored the direct launcher. The fixture waits for closure, checks port 8000, and removes the disposable database and its directory. The other browser tests share the backend helper. Vite runs inside the Playwright runner and closes on setup error or suite teardown.
+
+| Check | Observed |
+| --- | --- |
+| Owned backend failure cleanup probe | A Windows venv probe confirmed the launcher and interpreter have different PIDs. A direct `taskkill` diagnostic was denied in the restricted shell. The cycle 1 helper closed the owned interpreter through stdin EOF in about 4.1 seconds during restricted startup. |
+| Replay browser assertions with Chrome and the in-process FastAPI app | Both replays, the deliberate pause, SQLite hash/count/schema comparison, empty selection, and zero Yahoo calls passed. Two preliminary versions of the temporary harness failed on a missing `healthUrl` binding and its inline quoting. The corrected harness passed with no unexpected browser errors. |
+| Other browser checks | The three routed Prompt 08 Chrome checks passed. The replay delayed-coverage and retired-socket test body passed in Chrome. Playwright listed all five tests. |
+| Syntax checks, ESLint, production build, and `git diff --check` | Passed. ESLint reported zero warnings and Vite built 23 modules. |
+| Full suite with the 120-second global limit | The restricted shell returned `EACCES` at Vite's loopback readiness request before browser assertions. No listener remained on ports 8000 or 5173. |
+
+#### AutoLoop cycle 2 - Backend readiness
+
+The next normal-PowerShell run passed two of five tests. Both fully routed tests passed. In the other three tests, Vite started and Uvicorn reported that it was listening on `127.0.0.1:8000`. The shared readiness poll returned `0` until its ten-second timeout, with no incoming `/api/health` request in Uvicorn's log. The previous helper converted every request exception to `0`, so the original exception category is unavailable. Cleanup released ports 8000 and 5173.
+
+The shared helper now uses Node HTTP directly against `127.0.0.1:8000/api/health`. It requires HTTP 200 and the exact `{"status":"healthy"}` response bytes. Each attempt has at most one second within a single ten-second startup deadline. Final failures report the last probe category. The functional endpoint assertions still use Playwright's request fixture. The earlier replay locator, scoped 75-second timeout, 45-second suite default, 120-second global limit, and owned-process shutdown and port checks remain in place.
+
+A focused Node check with mocked HTTP and child-process events covered retries after refusal and HTTP 503, rejection of extra or missing body bytes, a stalled response, acceptance of the exact split body, and a safe `EACCES` diagnostic after about ten seconds. JavaScript syntax, ESLint, the production build, and `git diff --check` passed. Playwright still lists five tests. A separate loopback probe returned `EACCES`, so the full suite was not attempted in the restricted shell. Neither project port had a listener after verification.
+
+#### AutoLoop cycle 3 - Direct Uvicorn launcher
+
+The next normal-PowerShell run again passed two of five tests. In all three startup failures, Uvicorn logged that it was listening on `127.0.0.1:8000`, but the Node HTTP probe received `ECONNREFUSED` throughout the ten-second deadline. No `/api/health` request reached Uvicorn. Cleanup released ports 8000 and 5173. These failures followed the switch to the inline Python launcher and stdin watcher. The logs do not establish why the listener was unreachable.
+
+The shared test helper again starts the venv interpreter with `-B -m uvicorn`, the requested app import, `--factory` for factory apps, `--host 127.0.0.1 --port 8000`, and `--timeout-graceful-shutdown 2`. The inline program and watcher were removed. The ten-second Node probe still requires HTTP 200 and the exact health body. On Windows, the hidden venv launcher has no reliable graceful signal through Node, so teardown uses bounded `taskkill /PID <owned PID> /T /F` while the owned tree is still identifiable. Where POSIX signals are available, teardown attempts `SIGTERM` before a bounded fallback. The helper awaits closure and then checks port 8000. The Vite global setup and the 75-, 45-, and 120-second test limits remain in place.
+
+The installed Uvicorn CLI confirmed all launch options. A focused Node check with mocked process and network events passed for the default, recorded-demo, and replay targets. It verified exact launch arguments, exact HTTP health bytes, shutdown of the spawned PID tree, and port-check ordering after closure. JavaScript syntax, ESLint, the production build, and `git diff --check` passed. Playwright listed all five tests. The restricted loopback probe returned `EACCES`. Neither project port had a listener after verification in that shell.
+
+### Prompt 09 final normal-PowerShell SmokeTest
+
+The student reported that the full Playwright suite passed **five tests in 41.0 seconds** after cycle 3. The command below is the repeatable SmokeTest from the project root with ports 8000 and 5173 free.
+
+```powershell
+npm.cmd --prefix .\frontend run test:connection -- --global-timeout=120000
+```
+
+| Test | Observed |
+| --- | --- |
+| Health, backend outage, and recovery | Passed. The intentional backend outage produced the expected HTTP failure. |
+| Recorded feed update and recovery | Passed. |
+| Timeframe stale-response and retired-WebSocket handling | Passed. |
+| Two-run replay | Passed in 15.7 seconds. An independent SQLite check matched close 105 and volume 0. Both runs emitted IDs `2, 3, 4, 5, 6` in the same order and preserved six rows. |
+| Replay stale-response and retired-WebSocket handling | Passed. |
+
+The replay database SHA-256 remained `824796bdb1735671dc73e27214e514829bc5500ab68627db2a250dc79778382a`. Yahoo and external request counts were zero. Chrome reported no unexpected application errors. Vite's expected WebSocket `ECONNRESET` during teardown did not fail the run.
+
+Immediately after Playwright exited, Windows briefly displayed ports 8000 and 5173 as listening. Port 8000 disappeared first. Port 5173 briefly appeared with owner PID 0, which was left alone. After a bounded delay, `Get-NetTCPConnection` returned no listeners on either project port, `netstat` showed no 5173 listener, and `Test-NetConnection 127.0.0.1 -Port 5173` returned `False` for `TcpTestSucceeded`. Cleanup is verified.
+
+## Supplemental Prompt 08a - Bounded live evidence
+
+### Restricted-shell preflight
+
+Preflight on November 13, 2026 confirmed a clean `feature/assignment-4-part-1` at `0dd1591d381b7de0895167617ad436e980fd28a3` (`Add verified read-only market replay`), `main` at `474573e81efca7b4921cd602f4dee7803f804f36`, an empty index, no remote, and no listeners on ports 8000 or 5173. All 40 Python and 133 applicable frontend package versions matched their locks. The other 50 npm lock entries were optional dependencies for other platforms. The runtime database and SQLite sidecars were ignored, untracked, and absent.
+
+At `2026-11-13T15:45:30Z` (10:45:30 a.m. ET), the installed AAPL calendar alias `XNAS` resolved to `XNYS` and showed an active regular session from 14:30 to 21:00 UTC (9:30 a.m. to 4:00 p.m. ET). The next regular session starts November 16 at 9:30 a.m. ET.
+
+| Live trace check | Observed |
+| --- | --- |
+| Local transport preflight | Node bound a disposable loopback socket. The local connection returned `EACCES`. The socket was closed. The restricted shell could not verify the Uvicorn, Vite, and Chrome path. |
+| Yahoo connections, requests, and subscriptions | Zero in this shell. The live factory and the 90-second observation timer did not start. |
+| Runtime SQLite before and after | File absent both times, with zero stored rows and no database bytes to hash. |
+
+All 79 backend tests passed in 36.698 seconds using the process-local asyncio polling runner. The asyncio slow-task diagnostics were non-failing. `pip check` passed. ESLint passed with zero warnings, and Vite's production build transformed 23 modules. Playwright listed all five tests. Three existing routed Chrome regressions and the delayed replay coverage and retired-WebSocket check passed. The full loopback suite was not rerun in this shell. The earlier five-test normal-PowerShell run remains the full suite evidence.
+
+`git diff --check`, credential and private-path scans, and runtime and generated-file checks passed during preflight. The original prompt files matched `main` by SHA-256. The TCP inventory showed no listeners on ports 8000 or 5173. Source, tests, dependencies, and lockfiles were unchanged.
+
+### Live Yahoo AAPL capture
+
+The student used one normal-PowerShell backend process with `app.main:create_live_app` during the November 13, 2026 regular session. It started exactly one Yahoo Finance subscription session for AAPL. There was no retry, alternate symbol, alternate provider, or second live session. SQLite recorded 226 unique observations. `PRAGMA user_version` returned `1`, `PRAGMA integrity_check` returned `ok`, and the maximum observation ID was `226`.
+
+| Observation 193 | Persisted value |
+| --- | --- |
+| Source and symbol | `yahoo_finance`, `AAPL` |
+| Source time (UTC) | `2026-11-13T16:37:16.000000Z` |
+| Backend receipt time (UTC) | `2026-11-13T16:37:20.474437Z` |
+| Price | `358.1301` |
+| Volume evidence | Cumulative `day_volume` of `13370409` |
+| Revision | None |
+
+The dashboard showed `AAPL`, `Yahoo Finance`, data mode `Live`, feed status `Live`, and browser WebSocket `Connected`. The chart update displayed observation ID `193`, the matching source and receipt times, and a source age of four seconds. The 16:37 UTC one-minute candle showed OHLC `358.11 / 358.18 / 358.11 / 358.1301`, status `Forming`, coverage `Full (1/1 minutes)`, and volume `Unavailable`. The recorder retained the cumulative field. The app leaves Yahoo's mapping to per-candle volume unset. See the [live dashboard screenshot](evidence/08a-live-aapl-receipt.png).
+
+### Offline replay of the Yahoo capture
+
+The live backend was stopped before the default backend started with `app.main:app`. Replay coverage listed `AAPL` from `yahoo_finance`. The selection used interval `1m` at `4×` and selected the original receipt time within the half-open UTC range below.
+
+| Replay check | Observed |
+| --- | --- |
+| Inclusive receipt start | `2026-11-13T16:37:20.474437Z` |
+| Exclusive receipt end | `2026-11-13T16:37:20.474438Z` |
+| Playback and feed | `Replay completed.`, data mode `Replay`, feed `Recorded session — live feed off`, and browser WebSocket `Connected` only to local `/api/replay/stream` |
+| Observation | ID `193`, source time `2026-11-13T16:37:16.000000Z`, receipt time `2026-11-13T16:37:20.474437Z` |
+| One-minute candle | Close `358.1301`, volume `Unavailable`, status `Forming`, coverage `Full (1/1 minutes)` |
+| Yahoo requests and subscriptions | Zero requests and zero subscriptions |
+| Database SHA-256 before replay | `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8` |
+| Database SHA-256 after replay | `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8` |
+| Database comparison | `true`. All 226 observations remained unchanged. |
+
+The replay matched the live screenshot and the SQLite row for ID and timestamps, with the same close and unavailable volume as the live candle. Playback completed while the candle was still forming at the selected receipt-time cutoff. The [replay screenshot](evidence/08a-offline-yahoo-replay.png) is a direct render of page 5 from the local evidence PDF. The PDF was kept outside the repository.
+
+### Constructed feed outage and synthetic practice
+
+The separate Chrome check used constructed recorded observations. During the deterministic outage, the browser WebSocket remained `Connected` and the upstream feed became `Unavailable`, with close 103 still displayed. Recovery restored `Recorded input`. The instructor's three synthetic CSV rows are the default practice history and were separate from both the live Yahoo capture and its offline replay.
+
+### Cleanup and evidence review
+
+The normal-PowerShell check briefly showed port 5173 listening immediately after replay. After a bounded five-second delay, neither port 8000 nor 5173 had a listener. `Test-NetConnection 127.0.0.1 -Port 5173` returned `False` for `TcpTestSucceeded`. No process was terminated manually. The runtime database remains ignored and untracked.
+
+The local evidence review opened the runtime file with `mode=ro&immutable=1` and `query_only`. The exact replay range selected only ID 193, and source-time ordering through that ID matched the live OHLC. The row count, distinct fingerprint count, and maximum ID were each 226. The schema version and integrity check matched the capture record. The SHA-256 matched the reported replay hash and was unchanged by the review. A fresh TCP inventory found neither project port listening.
+
+Both evidence PNGs were visually inspected. The replay page was rendered at 240 DPI without changing the interface content. The PNGs contained no embedded text or EXIF metadata, and visual and OCR checks found no private paths. Relative links and section anchors, `git diff --check`, and credential and private-path scans passed. The 20 instructor prompts and the instructor CSV matched the foundation commit by hash. Runtime SQLite files, sidecars, generated output, and dependency directories were absent from the Git index. Nothing was staged.
+
+That evidence checkpoint used the supplied normal-PowerShell evidence and the two images. It made zero Yahoo requests or subscriptions and did not rerun the browser suite. The following submission checkpoint records subsequent report preparation and publication status.
+
+## Supplemental Prompt 08b - Submission finalization
+
+Preflight on November 17, 2026 found a clean `feature/assignment-4-part-1` at `869d8280f94a883641a80ee6a3bd33d9078c05a4` (`Document live AAPL capture and offline replay evidence`), an empty index, and `main` still at `474573e81efca7b4921cd602f4dee7803f804f36`. `origin` is the public GitHub repository. GitHub's current refs matched both local heads. The shell's `git ls-remote` failed at DNS startup, so remote comparison used GitHub's repository API. [Repository](https://github.com/srinidhid2004-design/live-market-workstation)
+
+| Check | Expected | Observed |
+| --- | --- | --- |
+| Complete backend unittest discovery | All 79 tests pass | Standard discovery reached a 20-second bound in restricted Windows asyncio setup after the candle tests. The documented process-local polling runner then passed all 79 tests in 13.541 seconds with one non-failing 0.271-second slow-task diagnostic. No source or test workaround was added. |
+| `backend/.venv/Scripts/python.exe -B -m pip check` and installed lock metadata | No broken requirements and 40 matching pins | Passed. No extra application distributions. |
+| Frontend manifest, lock, and installed metadata | All applicable versions match | All 133 installed entries matched. The other 50 lock entries are optional packages for other platforms. Node 24.20.0 and npm 11.19.0 ran. |
+| `npm.cmd --prefix .\frontend run lint` | Zero warnings | Passed. |
+| `npm.cmd --prefix .\frontend run build` | Successful production bundle | Passed. Vite 7.3.8 transformed 23 modules in 1.03 seconds. |
+| Local loopback probe | Connect to a temporary local socket before the full browser run | Returned `EACCES`. The socket closed, and the five-test suite was not started. Playwright listed all five tests. The established full normal-PowerShell result remains five passed in 41.0 seconds. |
+| Production dependency audit with zero retries and five-second fetch timeout | Obtain a current production vulnerability assessment | npm returned `ENOTFOUND` from the official registry, with no assessment. The earlier zero-vulnerability audit remains historical. |
+| Read-only runtime SQLite | Schema 1, integrity `ok`, no foreign-key violations, saved trace and unchanged hash | Passed with `mode=ro&immutable=1`, `query_only`, and foreign-key checks. Count, distinct fingerprints, and maximum ID were each 226. ID 193 and its exact receipt-range selection matched. Independent source-ordered SQL through that ID produced `358.11 / 358.18 / 358.11 / 358.1301` from 21 observations in the minute. |
+| Database before and after review | Match documented replay before/after evidence | SHA-256 stayed `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8`. No runtime bytes or sidecars were changed. |
+| Instructor prompts and CSV | Preserve original bytes | All 22 foundation prompt-tree files matched the foundation commit byte for byte, including the 20 instructor prompts and original CSV. Both CSV copies matched SHA-256 `331afdd6729190444595cb8df1a02d3c213e16fc7521400797a110503df2dfa8`. |
+| Public-safe images | Match the live and replay trace | Both images remained present and were visually inspected. PNG CRCs passed, with no text or EXIF metadata. Live SHA-256 `c50fb47c975f4105866c3077ef17de50d37bb43ae00ab9c20601207f4c1eda64`; replay SHA-256 `bade83ec8ba1f2ee7145d22f56f9b35ad27b4b7658ae53bf82c1c6cf78c79109`. |
+| Supplied video unauthenticated page | Page opens without authentication | Public-page retrieval was disabled in the web checker and shell DNS could not resolve Google Drive. Access remains unverified. The video was not downloaded or altered. |
+
+The root [report](../report.md) explains the assessed application and links the existing implementation/evidence commit. The [student-added finalization prompt](../prompts/08b-part-4-1-submission-finalization.md) records the requested gates and authorized Git sequence. The existing design and source remain applicable. This checkpoint made zero Yahoo requests or subscriptions.
+
+The initial shell could not complete the production audit or unauthenticated page checks. The student's subsequent normal-PowerShell audit returned zero vulnerabilities, and the final browser result below passed all five tests. Unauthenticated page checks remain outstanding. The commands below reproduce the audit and browser checks from the project root.
+
+```powershell
+npm.cmd --prefix .\frontend run test:connection -- --global-timeout=120000
+npm.cmd --prefix .\frontend audit --omit=dev --registry=https://registry.npmjs.org --fetch-retries=0 --fetch-timeout=5000 --cache .\.cache\npm
+```
+
+A `git add --dry-run` index-access check returned permission denied for `.git/index.lock`. The managed shell has read-only Git metadata, so local staging and committing also require normal PowerShell. Nothing was staged, committed, pushed, or merged.
+
+Final candidate review covered exactly `report.md`, `README.md`, `docs/verification.md`, `handoffs/current.md`, and `prompts/08b-part-4-1-submission-finalization.md`. All 74 documentation links were checked for syntax and matching local files and anchors. These local checks do not establish unauthenticated HTTP accessibility. Credential and private-path scans passed across 72 tracked and candidate text files. Generated and ignored files stayed outside the index, `git diff --check` passed with LF-to-CRLF notices, and staged-content inspection found an empty index. No project service was started. Ports 8000 and 5173 had no listeners after verification, and the runtime database retained its original hash.
+
+The final browser and audit gates are now satisfied by the results below. Final documentation commit, push, non-fast-forward merge, merged-tree checks, and final public-link checks await the normal-PowerShell publication sequence because local Git metadata is read-only in this environment. Upload of `report.md` to Canvas remains manual.
+
+### Finalization AutoLoop - Owned backend close timing
+
+The student's next normal-Windows-PowerShell verification reported production audit `found 0 vulnerabilities`. The full Playwright run passed two tests and failed three. All three reported `Could not stop the owned backend process tree.` at `frontend/tests/backend-service.js:108`. They affected health/outage/recovery, recorded update/upstream outage/recovery, and the two-run offline replay. The functional browser assertions completed successfully. The saved replay error context had reached the empty-selection result after both runs. The full run failed during owned-process cleanup and is recorded as **2/5**, with no passing-suite claim.
+
+The Windows path calls bounded `taskkill /PID <spawned child PID> /T /F`, then waits for the owned child process's `close` event. Its error path allowed only 2,000 milliseconds for confirmation. The artifacts do not preserve the taskkill error category or exact closure time. AutoLoop increased both post-termination close-confirmation waits to a shared five-second bound. Each wait resolves as soon as the actual event arrives. A child that never closes still fails, and cleanup still requires the independent port-closed assertion. The catch either confirms closure or throws, so its five-second wait cannot accumulate with a second full five-second wait. The existing three-second taskkill limit, port check, and 15-second replay fixture accommodate this change.
+
+| Check after correction | Observed |
+| --- | --- |
+| Deterministic Node helper regression using virtual process events and timers | Reproduced the original rejection at two seconds for a simulated close at 3.5 seconds. Nine corrected-helper scenarios passed, covering delayed closure after successful and failed taskkill results, raced exit, both never-closing failure paths, live and unknown port failures, already-exited child, and unused service. Only the spawned PID was a termination target, and a repeated stop made no second termination call. No real process or network was used. The temporary runner emitted Node's non-failing experimental VM-module warning. |
+| JavaScript syntax | All 10 frontend JavaScript source/config/test files passed `node --check`. |
+| ESLint and production build | Lint passed with zero warnings. Vite 7.3.8 built 23 modules in 883 milliseconds. |
+| Browser tests and bounds | Playwright still discovered five tests in two specs. Both spec files, the 75-second replay-test timeout, 45-second suite default, 15-second replay fixture, Vite teardown, and all functional assertions were preserved. The rerun command retains its 120-second global limit. |
+| Local loopback probe | Returned `EACCES`. The full browser suite was not attempted in the restricted shell. The temporary probe closed. |
+| Remaining local checks | `pip check`, `git diff --check`, and credential/private-path scans across 72 text candidates passed. All 58 local documentation links and anchors resolved. Byte comparison confirmed that the two specs, Vite teardown, dependency files, and instructor materials were preserved. The runtime live database retained its SHA-256. Ports 8000 and 5173 had no listeners, and no Python, Node, or esbuild process remained. |
+
+The failed recorded-input test had left its disposable database because its cleanup exception interrupted directory removal. Read-only inspection confirmed exactly three `constructed_test` AAPL rows with IDs 1 through 3 and prices 100 through 104, matching that fixture. After confirming free ports and no remaining test process, only this identified disposable database and its empty directory were removed. The separate 226-row live recording was preserved.
+
+The production audit's normal-PowerShell zero-vulnerability result is verified student evidence. At the end of this first correction, the complete five-test run and real Windows cleanup verification were still pending. The subsequent correction and final successful run follow. The repeatable command runs from the project root with both service ports free.
+
+```powershell
+npm.cmd --prefix .\frontend run test:connection -- --global-timeout=120000
+```
+
+This first correction ended before publication, with no staging, commit, merge, or push. Its longer wait alone was insufficient, as the next run demonstrated.
+
+#### AutoLoop cycle 2 - Exact child handle fallback
+
+The next normal-PowerShell rerun after the five-second change again passed **2/5** and failed three tests. Health/outage/recovery, recorded-input update/upstream outage/recovery, and the two-run replay completed their functional assertions. Every failure occurred only in `stopBackend()` at the taskkill catch path, now line 110, with `Could not stop the owned backend process tree.` The observed duration was consistent with the three-second taskkill bound followed by the five-second close-confirmation bound. This run failed. The normal-PowerShell production-only audit remains verified at zero vulnerabilities.
+
+Inspection showed that the catch path only waited after the tree command failed. It never attempted termination through the retained Node child handle. Cycle 2 adds `child.kill('SIGKILL')` when taskkill throws and that exact child still has neither an exit code nor a signal code. An already-exited child is never targeted again. A false return or synchronous error from the fallback still requires the owned child's actual close event within five seconds. A missing close event fails cleanup, and port 8000 must reject connections afterward. No process is selected by its port or name. The taskkill arguments and three-second limit, five-second close confirmation, Vite teardown, and all global, test, and fixture bounds are preserved.
+
+Focused deterministic tests now live in `frontend/checks/backend-service.test.js`, outside Playwright's browser test directory. They execute the actual helper module with virtual child-process, HTTP, socket, and timer boundaries. The initial ten-case run against the missing-fallback helper passed five and failed five, including fallback-success and fallback-port checks. After the correction and three additional race/closure cases, all 13 tests passed. They cover tree success, exact-child fallback success, fallback throws and false returns with and without a concurrent exit, a reported successful kill without closure, open ports after either termination path, unknown port status, already-exited child, exit racing with taskkill failure, and no child started. Repeated successful stop does not trigger another termination.
+
+```powershell
+node --experimental-vm-modules --test .\frontend\checks\backend-service.test.js
+```
+
+| Cycle 2 verification on December 1, 2026 | Observed |
+| --- | --- |
+| Focused helper tests | 13 passed, zero failed or skipped. Node emitted its non-failing experimental VM-modules warning. No real process or provider connection was used by these tests. |
+| JavaScript syntax, ESLint, and production build | All 11 frontend JavaScript files passed `node --check`. ESLint passed with zero warnings. Vite 7.3.8 built 23 modules in 2.26 seconds. |
+| `pip check` | `No broken requirements found.` |
+| Functional browser tests and bounds | Playwright still lists exactly five tests in two files. Both browser specs and their application, API, candle, outage/recovery, replay ordering, database hash, and zero-Yahoo assertions match the assessed commit. The 45-second default, 75-second replay-test limit, 15-second replay fixture, and 120-second rerun bound are preserved. |
+| Loopback | The bounded Node connection probe again returned `EACCES`. The full browser suite was not started in the restricted shell. |
+| Safety and preservation | Credential/private-path scans passed across 73 candidate text files. `git diff --check` passed with Git's LF-to-CRLF notices. Instructor prompts and CSV matched the foundation byte for byte. Runtime SQLite, sidecars, dependencies, caches, and build output stayed ignored and untracked. The live database retained its documented SHA-256. Both project ports were free, with no remaining test process. |
+
+The failed recorded-input run again left its three-row constructed disposable database. Read-only inspection confirmed its fixture source, AAPL symbol, IDs 1 through 3, and prices 100 through 104 before removing only that database and its empty temporary directory. No process was terminated during this local cleanup, and the separate live recording was preserved.
+
+Cycle 2 ended awaiting real Windows fallback behavior across the complete suite and its final listener check. The subsequent successful normal-PowerShell result below completes those checks. The repeatable command runs from the project root with both service ports free.
+
+```powershell
+npm.cmd --prefix .\frontend run test:connection -- --global-timeout=120000
+```
+
+No staging, commit, merge, push, or Yahoo connection was performed in cycle 2.
+
+### Final normal-PowerShell verification after fallback
+
+The student reported the complete bounded Playwright suite passed **five tests in 39.3 seconds** after the exact-child fallback correction. Health, intentional outage, recovery, recorded-input updates, stale-response protection, and two-run offline replay all passed.
+
+| Final verification | Observed |
+| --- | --- |
+| Direct and proxied health endpoints | HTTP 200 with exact body `{"status":"healthy"}`. |
+| Intentional outage | Expected HTTP 500 and `ECONNREFUSED`. |
+| Recovery | The healthy browser state was restored. |
+| Chrome application errors | No unexpected application errors. |
+| Two-run offline replay | Six rows preserved with SHA-256 `824796bdb1735671dc73e27214e514829bc5500ab68627db2a250dc79778382a`. |
+| Final listener query | No rows for ports 8000 or 5173. |
+| Production-only npm audit | Zero vulnerabilities, from the earlier successful normal-PowerShell audit. |
+| npm version-update notice | Informational. No dependency or machine-level update was performed. |
+
+The two preliminary 2/5 cleanup failures above remain historical evidence. The exact-child fallback then passed the complete suite, including its real Windows process shutdown and final listener check. The recorded six-row replay fixture is separate from the 226-row Yahoo capture.
+
+Fresh non-loopback checks on December 1 passed all 79 backend tests in 32.053 seconds with the documented polling runner, `pip check`, all 13 focused cleanup tests, syntax for all 11 frontend JavaScript files, zero-warning ESLint, and the 23-module production build. The initial helper invocation omitted its required experimental VM flag and failed during import. The documented command passed all 13 tests. Node's VM-modules warning and the backend asyncio slow-task diagnostics were non-failing.
+
+Read-only SQLite review confirmed schema 1, integrity `ok`, no foreign-key violations, 226 unique observations, matching observation 193, and the exact live replay selection and OHLC. The live database's SHA-256 remained `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8`.
+
+The intended final file list is `README.md`, `docs/verification.md`, `handoffs/current.md`, `report.md`, `prompts/08b-part-4-1-submission-finalization.md`, `frontend/tests/backend-service.js`, and `frontend/checks/backend-service.test.js`. The last two contain the verified cleanup harness and its focused tests. Dependency files, instructor materials, runtime recording, and evidence images are preserved. This environment performed no Git write attempt during this continuation. Publication is delegated to one checked normal-PowerShell sequence that stages only these seven paths, scans the staged content, commits and pushes the feature, merges with `--no-ff`, verifies the merged tree, pushes `main`, and compares each local branch with its matching remote ref.
+
+The publication block was parsed without execution. Its read-only Git argument handling and native-command error checks were verified. The staged safety checker passed against an in-memory snapshot of the seven reviewed changes and rejected simulated unexpected paths, credential content, and private paths. No temporary index was created. The block verifies the staged list and content before displaying its diff, checks the merge's two parents and equality with the verified feature tree, and repeats helper tests, `pip check`, lint, build, safety, clean-state, and listener checks before pushing `main`. The final documentation/fix and merge SHAs are printed when that block runs, while this report links the already assessed implementation/evidence commit.
