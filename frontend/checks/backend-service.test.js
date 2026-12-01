@@ -1,0 +1,232 @@
+import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { createContext, SourceTextModule, SyntheticModule } from 'node:vm'
+
+const helperUrl = new URL('../tests/backend-service.js', import.meta.url)
+const helperSource = await readFile(helperUrl, 'utf8')
+
+class Clock {
+  now = 0
+  nextId = 0
+  timers = new Map()
+
+  setTimeout = (callback, milliseconds) => {
+    const id = ++this.nextId
+    this.timers.set(id, { callback, at: this.now + milliseconds })
+    return id
+  }
+
+  clearTimeout = id => this.timers.delete(id)
+
+  async settle(promise) {
+    let failure
+    let finished = false
+    promise.then(() => { finished = true }, error => { failure = error; finished = true })
+    for (let turn = 0; turn < 100; turn++) {
+      // Drain promise continuations before advancing the next virtual timer.
+      for (let microtask = 0; microtask < 20; microtask++) await Promise.resolve()
+      if (finished) {
+        if (failure) throw failure
+        return
+      }
+      const next = [...this.timers].sort((a, b) => a[1].at - b[1].at)[0]
+      assert.ok(next, 'Cleanup must have a bounded timer or a process event')
+      const [id, timer] = next
+      this.timers.delete(id)
+      this.now = timer.at
+      timer.callback()
+    }
+    throw new Error('Simulated cleanup exceeded its test guard')
+  }
+}
+
+async function harness({
+  treeFails = false, fallback = 'closes', port = 'closed', racedExit = false,
+  closesDespiteFallbackFailure = false,
+} = {}) {
+  const clock = new Clock()
+  const calls = []
+  let child
+  const close = () => { child.exitCode = 0; child.emit('close', 0) }
+  const context = createContext({
+    Buffer, URL, queueMicrotask,
+    AbortSignal: { timeout: () => ({ aborted: false }) },
+    setTimeout: clock.setTimeout,
+    clearTimeout: clock.clearTimeout,
+    performance: { now: () => clock.now },
+    process: { platform: 'win32', env: {} },
+  })
+  const imports = {
+    'node:child_process': {
+      spawn(command, args, options) {
+        calls.push({ action: 'spawn', command, args, options })
+        child = new EventEmitter()
+        Object.assign(child, { pid: 24680, exitCode: null, signalCode: null })
+        child.kill = signal => {
+          calls.push({ action: 'fallback', target: child, signal })
+          assert.equal(signal, 'SIGKILL')
+          if (closesDespiteFallbackFailure) clock.setTimeout(close, 3500)
+          if (fallback === 'throws') throw new Error('Simulated child-handle failure')
+          if (fallback === 'returns false') return false
+          if (fallback === 'closes') clock.setTimeout(close, 3500)
+          return true
+        }
+        return child
+      },
+      execFileSync(command, args, options) {
+        calls.push({ action: 'tree', command, args, options })
+        assert.equal(command, 'taskkill.exe')
+        assert.deepEqual(Array.from(args), ['/PID', String(child.pid), '/T', '/F'])
+        assert.equal(options.timeout, 3000)
+        assert.equal(options.windowsHide, true)
+        if (racedExit) close()
+        if (treeFails) throw Object.assign(new Error('Simulated tree termination failure'), { code: 'ETIMEDOUT' })
+        clock.setTimeout(close, 3500)
+      },
+    },
+    'node:http': {
+      get(url, _options, callback) {
+        assert.equal(url, 'http://127.0.0.1:8000/api/health')
+        const request = new EventEmitter()
+        queueMicrotask(() => {
+          const response = new EventEmitter()
+          response.statusCode = 200
+          response.destroy = () => {}
+          callback(response)
+          response.emit('data', Buffer.from('{"status":"healthy"}'))
+          response.emit('end')
+        })
+        return request
+      },
+    },
+    'node:net': {
+      createConnection(options) {
+        calls.push({ action: 'port', options })
+        assert.notEqual(child.exitCode, null, 'Check the port only after owned-child closure')
+        assert.equal(options.host, '127.0.0.1')
+        assert.equal(options.port, 8000)
+        assert.equal(options.timeout, 1000)
+        const socket = new EventEmitter()
+        socket.destroy = () => {}
+        queueMicrotask(() => {
+          if (port === 'open') socket.emit('connect')
+          else socket.emit('error', Object.assign(new Error('Simulated port result'), {
+            code: port === 'closed' ? 'ECONNREFUSED' : 'EACCES',
+          }))
+        })
+        return socket
+      },
+    },
+    'node:path': { join },
+    'node:timers/promises': { setTimeout: milliseconds => new Promise(resolve => clock.setTimeout(resolve, milliseconds)) },
+    'node:url': { fileURLToPath },
+  }
+  const module = new SourceTextModule(helperSource, {
+    context,
+    initializeImportMeta(meta) { meta.url = helperUrl.href },
+  })
+  await module.link(name => {
+    assert.ok(imports[name], 'Only explicit helper dependencies may load')
+    const values = imports[name]
+    return new SyntheticModule(Object.keys(values), function () {
+      for (const [key, value] of Object.entries(values)) this.setExport(key, value)
+    }, { context })
+  })
+  await module.evaluate()
+  const service = module.namespace.backendService()
+  return {
+    calls, clock, close,
+    start: () => clock.settle(service.startBackend()),
+    stop: () => clock.settle(service.stopBackend()),
+    fallbackTargetsOwnedChild: () => calls.filter(call => call.action === 'fallback').every(call => call.target === child),
+  }
+}
+
+test('process-tree termination succeeds without exact-child fallback', async () => {
+  const run = await harness()
+  await run.start()
+  await run.stop()
+  assert.deepEqual(run.calls.map(call => call.action), ['spawn', 'tree', 'port'])
+  assert.equal(run.clock.now, 3500)
+  await run.stop()
+  assert.equal(run.calls.length, 3)
+})
+
+test('tree failure uses the exact spawned child handle and waits for closure', async () => {
+  const run = await harness({ treeFails: true })
+  await run.start()
+  await run.stop()
+  assert.deepEqual(run.calls.map(call => call.action), ['spawn', 'tree', 'fallback', 'port'])
+  assert.ok(run.fallbackTargetsOwnedChild())
+  assert.equal(run.clock.now, 3500)
+})
+
+for (const fallback of ['throws', 'returns false']) {
+  test(`both termination methods fail when the child handle ${fallback}`, async () => {
+    const run = await harness({ treeFails: true, fallback })
+    await run.start()
+    await assert.rejects(run.stop(), /Could not stop the owned backend process tree/)
+    assert.deepEqual(run.calls.map(call => call.action), ['spawn', 'tree', 'fallback'])
+    assert.ok(run.fallbackTargetsOwnedChild())
+    assert.equal(run.clock.now, 5000)
+  })
+
+  test(`a concurrent exit is confirmed even when the child handle ${fallback}`, async () => {
+    const run = await harness({ treeFails: true, fallback, closesDespiteFallbackFailure: true })
+    await run.start()
+    await run.stop()
+    assert.deepEqual(run.calls.map(call => call.action), ['spawn', 'tree', 'fallback', 'port'])
+    assert.ok(run.fallbackTargetsOwnedChild())
+    assert.equal(run.clock.now, 3500)
+  })
+}
+
+test('a successful fallback return cannot replace actual process closure', async () => {
+  const run = await harness({ treeFails: true, fallback: 'does not close' })
+  await run.start()
+  await assert.rejects(run.stop(), /Could not stop the owned backend process tree/)
+  assert.deepEqual(run.calls.map(call => call.action), ['spawn', 'tree', 'fallback'])
+  assert.equal(run.clock.now, 5000)
+})
+
+for (const treeFails of [false, true]) {
+  test(`an open port fails cleanup after ${treeFails ? 'exact-child fallback' : 'tree termination'}`, async () => {
+    const run = await harness({ treeFails, port: 'open' })
+    await run.start()
+    await assert.rejects(run.stop(), /Port 8000 still accepts connections/)
+    assert.equal(run.calls.at(-1).action, 'port')
+    assert.ok(run.fallbackTargetsOwnedChild())
+  })
+}
+
+test('unknown port status fails cleanup', async () => {
+  const run = await harness({ treeFails: true, port: 'unknown' })
+  await run.start()
+  await assert.rejects(run.stop(), /Simulated port result/)
+  assert.equal(run.calls.at(-1).action, 'port')
+})
+
+test('already-exited child is never terminated again', async () => {
+  const run = await harness()
+  await run.start()
+  run.close()
+  await run.stop()
+  assert.deepEqual(run.calls.map(call => call.action), ['spawn', 'port'])
+})
+
+test('exit racing with tree termination skips the child-handle fallback', async () => {
+  const run = await harness({ treeFails: true, racedExit: true })
+  await run.start()
+  await run.stop()
+  assert.deepEqual(run.calls.map(call => call.action), ['spawn', 'tree', 'port'])
+})
+
+test('no child started produces no termination or network calls', async () => {
+  const run = await harness()
+  await run.stop()
+  assert.deepEqual(run.calls, [])
+})

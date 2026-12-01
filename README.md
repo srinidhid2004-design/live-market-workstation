@@ -6,7 +6,7 @@ Assignment 4 is cumulative. Part 4.1 establishes market-data observation, visual
 
 Prompt 01 established the project structure. Student-added Prompt 01a covers governance, AI disclosure, and the local Git baseline. [Instructor Prompt 2](prompts/02-connect-vue-and-fastapi.md) is verified. The Vue connection check reaches FastAPI through Vite, shows an unavailable state when the backend stops, and recovers when it restarts. See [AI-USE.md](AI-USE.md) for the distinction between development assistance and future application AI features.
 
-Assignment 4.1 verified live Yahoo Finance receipt for AAPL and offline replay of the same recorded observation. The final report, public repository publication, video, and Canvas submission remain pending. See the [evidence record](docs/verification.md#supplemental-prompt-08a---bounded-live-evidence).
+Assignment 4.1 verified live Yahoo Finance receipt for AAPL and offline replay of the same recorded observation. The complete normal-PowerShell browser suite passed five tests in 39.3 seconds after the owned-child cleanup correction, with no service listeners remaining. The assessed implementation and evidence are published on `feature/assignment-4-part-1`. The [Canvas report](report.md) includes the supplied demonstration video link. Publication of the final report and cleanup fix, merge into `main`, public-link confirmation, and manual Canvas upload are tracked in the [submission checkpoint](docs/verification.md#supplemental-prompt-08b---submission-finalization).
 
 ## Assignment 4.1 goals
 
@@ -139,6 +139,7 @@ For a field explicitly identified as a cumulative session total, volume is the l
 | Path | Contents |
 | --- | --- |
 | `README.md` | Project overview, prerequisites, and run instructions |
+| `report.md` | Assignment 4.1 instructor report and demonstration link |
 | `AGENTS.md` | Standing project instructions |
 | `.gitignore` | Local environment, dependency, build, and runtime exclusions |
 | `AI-USE.md` | Course disclosure of development tools and application AI status |
@@ -147,7 +148,7 @@ For a field explicitly identified as a cumulative session total, volume is the l
 | `docs/design-pipeline.md` | Planned data flow and evidence requirements |
 | `docs/verification.md` | Commands, expected results, and observed results |
 | `docs/evidence/` | Public screenshots of the live AAPL capture and offline Yahoo replay |
-| `prompts/` | 20 original instructor prompts and the student-added governance and live evidence checkpoints |
+| `prompts/` | 20 original instructor prompts and student-added [governance](prompts/01a-project-governance-and-version-control.md), [live evidence](prompts/08a-part-4-1-live-evidence.md), and [submission finalization](prompts/08b-part-4-1-submission-finalization.md) checkpoints |
 | `prompts/data/sample-candles.csv` | Instructor practice sample with three synthetic candles |
 | `handoffs/create-handoff.md` | Handoff instructions |
 | `handoffs/current.md` | Latest checkpoint and next task |

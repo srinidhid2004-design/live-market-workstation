@@ -10,6 +10,8 @@ export const python = join(backendDir, '.venv', 'Scripts', 'python.exe')
 export const healthUrl = 'http://127.0.0.1:8000/api/health'
 const healthyBody = Buffer.from('{"status":"healthy"}')
 const networkErrors = new Set(['ECONNREFUSED', 'ECONNRESET', 'EACCES', 'ETIMEDOUT'])
+// Windows tree termination can finish before Node receives the owned child's close event.
+const backendCloseTimeout = 5000
 
 function healthProbe(milliseconds) {
   return new Promise(resolve => {
@@ -105,14 +107,21 @@ export function backendService(app = 'app.main:app', extraArgs = [], extraEnv = 
             stdio: 'ignore', windowsHide: true, timeout: 3000,
           })
         } catch {
-          if (!await waitForClose(closed, 2000)) throw new Error('Could not stop the owned backend process tree.')
+          if (child.exitCode === null && child.signalCode === null) {
+            try {
+              child.kill('SIGKILL')
+            } catch {
+              // A raced exit still requires the close event and port confirmation below.
+            }
+          }
+          if (!await waitForClose(closed, backendCloseTimeout)) throw new Error('Could not stop the owned backend process tree.')
         }
       } else {
         child.kill('SIGTERM')
         if (!await waitForClose(closed, 4000)) child.kill('SIGKILL')
       }
     }
-    if (!await waitForClose(closed, 2000)) throw new Error('The test backend did not exit.')
+    if (!await waitForClose(closed, backendCloseTimeout)) throw new Error('The test backend did not exit.')
     child = undefined
     await assertBackendPortClosed()
   }

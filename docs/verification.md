@@ -724,4 +724,119 @@ The local evidence review opened the runtime file with `mode=ro&immutable=1` and
 
 Both evidence PNGs were visually inspected. The replay page was rendered at 240 DPI without changing the interface content. The PNGs contained no embedded text or EXIF metadata, and visual and OCR checks found no private paths. Relative links and section anchors, `git diff --check`, and credential and private-path scans passed. The 20 instructor prompts and the instructor CSV matched the foundation commit by hash. Runtime SQLite files, sidecars, generated output, and dependency directories were absent from the Git index. Nothing was staged.
 
-The finalization used the supplied normal-PowerShell evidence and the two images. It made zero Yahoo requests or subscriptions and did not rerun the browser suite. The final report, public repository publication, video, and Canvas submission remain pending.
+That evidence checkpoint used the supplied normal-PowerShell evidence and the two images. It made zero Yahoo requests or subscriptions and did not rerun the browser suite. The following submission checkpoint records subsequent report preparation and publication status.
+
+## Supplemental Prompt 08b - Submission finalization
+
+Preflight on November 17, 2026 found a clean `feature/assignment-4-part-1` at `869d8280f94a883641a80ee6a3bd33d9078c05a4` (`Document live AAPL capture and offline replay evidence`), an empty index, and `main` still at `474573e81efca7b4921cd602f4dee7803f804f36`. `origin` is the public GitHub repository. GitHub's current refs matched both local heads. The shell's `git ls-remote` failed at DNS startup, so remote comparison used GitHub's repository API. [Repository](https://github.com/srinidhid2004-design/live-market-workstation)
+
+| Check | Expected | Observed |
+| --- | --- | --- |
+| Complete backend unittest discovery | All 79 tests pass | Standard discovery reached a 20-second bound in restricted Windows asyncio setup after the candle tests. The documented process-local polling runner then passed all 79 tests in 13.541 seconds with one non-failing 0.271-second slow-task diagnostic. No source or test workaround was added. |
+| `backend/.venv/Scripts/python.exe -B -m pip check` and installed lock metadata | No broken requirements and 40 matching pins | Passed. No extra application distributions. |
+| Frontend manifest, lock, and installed metadata | All applicable versions match | All 133 installed entries matched. The other 50 lock entries are optional packages for other platforms. Node 24.20.0 and npm 11.19.0 ran. |
+| `npm.cmd --prefix .\frontend run lint` | Zero warnings | Passed. |
+| `npm.cmd --prefix .\frontend run build` | Successful production bundle | Passed. Vite 7.3.8 transformed 23 modules in 1.03 seconds. |
+| Local loopback probe | Connect to a temporary local socket before the full browser run | Returned `EACCES`. The socket closed, and the five-test suite was not started. Playwright listed all five tests. The established full normal-PowerShell result remains five passed in 41.0 seconds. |
+| Production dependency audit with zero retries and five-second fetch timeout | Obtain a current production vulnerability assessment | npm returned `ENOTFOUND` from the official registry, with no assessment. The earlier zero-vulnerability audit remains historical. |
+| Read-only runtime SQLite | Schema 1, integrity `ok`, no foreign-key violations, saved trace and unchanged hash | Passed with `mode=ro&immutable=1`, `query_only`, and foreign-key checks. Count, distinct fingerprints, and maximum ID were each 226. ID 193 and its exact receipt-range selection matched. Independent source-ordered SQL through that ID produced `358.11 / 358.18 / 358.11 / 358.1301` from 21 observations in the minute. |
+| Database before and after review | Match documented replay before/after evidence | SHA-256 stayed `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8`. No runtime bytes or sidecars were changed. |
+| Instructor prompts and CSV | Preserve original bytes | All 22 foundation prompt-tree files matched the foundation commit byte for byte, including the 20 instructor prompts and original CSV. Both CSV copies matched SHA-256 `331afdd6729190444595cb8df1a02d3c213e16fc7521400797a110503df2dfa8`. |
+| Public-safe images | Match the live and replay trace | Both images remained present and were visually inspected. PNG CRCs passed, with no text or EXIF metadata. Live SHA-256 `c50fb47c975f4105866c3077ef17de50d37bb43ae00ab9c20601207f4c1eda64`; replay SHA-256 `bade83ec8ba1f2ee7145d22f56f9b35ad27b4b7658ae53bf82c1c6cf78c79109`. |
+| Supplied video unauthenticated page | Page opens without authentication | Public-page retrieval was disabled in the web checker and shell DNS could not resolve Google Drive. Access remains unverified. The video was not downloaded or altered. |
+
+The root [report](../report.md) explains the assessed application and links the existing implementation/evidence commit. The [student-added finalization prompt](../prompts/08b-part-4-1-submission-finalization.md) records the requested gates and authorized Git sequence. The existing design and source remain applicable. This checkpoint made zero Yahoo requests or subscriptions.
+
+The initial shell could not complete the production audit or unauthenticated page checks. The student's subsequent normal-PowerShell audit returned zero vulnerabilities, and the final browser result below passed all five tests. Unauthenticated page checks remain outstanding. The commands below reproduce the audit and browser checks from the project root.
+
+```powershell
+npm.cmd --prefix .\frontend run test:connection -- --global-timeout=120000
+npm.cmd --prefix .\frontend audit --omit=dev --registry=https://registry.npmjs.org --fetch-retries=0 --fetch-timeout=5000 --cache .\.cache\npm
+```
+
+A `git add --dry-run` index-access check returned permission denied for `.git/index.lock`. The managed shell has read-only Git metadata, so local staging and committing also require normal PowerShell. Nothing was staged, committed, pushed, or merged.
+
+Final candidate review covered exactly `report.md`, `README.md`, `docs/verification.md`, `handoffs/current.md`, and `prompts/08b-part-4-1-submission-finalization.md`. All 74 documentation links were checked for syntax and matching local files and anchors. These local checks do not establish unauthenticated HTTP accessibility. Credential and private-path scans passed across 72 tracked and candidate text files. Generated and ignored files stayed outside the index, `git diff --check` passed with LF-to-CRLF notices, and staged-content inspection found an empty index. No project service was started. Ports 8000 and 5173 had no listeners after verification, and the runtime database retained its original hash.
+
+The final browser and audit gates are now satisfied by the results below. Final documentation commit, push, non-fast-forward merge, merged-tree checks, and final public-link checks await the normal-PowerShell publication sequence because local Git metadata is read-only in this environment. Upload of `report.md` to Canvas remains manual.
+
+### Finalization AutoLoop - Owned backend close timing
+
+The student's next normal-Windows-PowerShell verification reported production audit `found 0 vulnerabilities`. The full Playwright run passed two tests and failed three. All three reported `Could not stop the owned backend process tree.` at `frontend/tests/backend-service.js:108`. They affected health/outage/recovery, recorded update/upstream outage/recovery, and the two-run offline replay. The functional browser assertions completed successfully. The saved replay error context had reached the empty-selection result after both runs. The full run failed during owned-process cleanup and is recorded as **2/5**, with no passing-suite claim.
+
+The Windows path calls bounded `taskkill /PID <spawned child PID> /T /F`, then waits for the owned child process's `close` event. Its error path allowed only 2,000 milliseconds for confirmation. The artifacts do not preserve the taskkill error category or exact closure time. AutoLoop increased both post-termination close-confirmation waits to a shared five-second bound. Each wait resolves as soon as the actual event arrives. A child that never closes still fails, and cleanup still requires the independent port-closed assertion. The catch either confirms closure or throws, so its five-second wait cannot accumulate with a second full five-second wait. The existing three-second taskkill limit, port check, and 15-second replay fixture accommodate this change.
+
+| Check after correction | Observed |
+| --- | --- |
+| Deterministic Node helper regression using virtual process events and timers | Reproduced the original rejection at two seconds for a simulated close at 3.5 seconds. Nine corrected-helper scenarios passed, covering delayed closure after successful and failed taskkill results, raced exit, both never-closing failure paths, live and unknown port failures, already-exited child, and unused service. Only the spawned PID was a termination target, and a repeated stop made no second termination call. No real process or network was used. The temporary runner emitted Node's non-failing experimental VM-module warning. |
+| JavaScript syntax | All 10 frontend JavaScript source/config/test files passed `node --check`. |
+| ESLint and production build | Lint passed with zero warnings. Vite 7.3.8 built 23 modules in 883 milliseconds. |
+| Browser tests and bounds | Playwright still discovered five tests in two specs. Both spec files, the 75-second replay-test timeout, 45-second suite default, 15-second replay fixture, Vite teardown, and all functional assertions were preserved. The rerun command retains its 120-second global limit. |
+| Local loopback probe | Returned `EACCES`. The full browser suite was not attempted in the restricted shell. The temporary probe closed. |
+| Remaining local checks | `pip check`, `git diff --check`, and credential/private-path scans across 72 text candidates passed. All 58 local documentation links and anchors resolved. Byte comparison confirmed that the two specs, Vite teardown, dependency files, and instructor materials were preserved. The runtime live database retained its SHA-256. Ports 8000 and 5173 had no listeners, and no Python, Node, or esbuild process remained. |
+
+The failed recorded-input test had left its disposable database because its cleanup exception interrupted directory removal. Read-only inspection confirmed exactly three `constructed_test` AAPL rows with IDs 1 through 3 and prices 100 through 104, matching that fixture. After confirming free ports and no remaining test process, only this identified disposable database and its empty directory were removed. The separate 226-row live recording was preserved.
+
+The production audit's normal-PowerShell zero-vulnerability result is verified student evidence. At the end of this first correction, the complete five-test run and real Windows cleanup verification were still pending. The subsequent correction and final successful run follow. The repeatable command runs from the project root with both service ports free.
+
+```powershell
+npm.cmd --prefix .\frontend run test:connection -- --global-timeout=120000
+```
+
+This first correction ended before publication, with no staging, commit, merge, or push. Its longer wait alone was insufficient, as the next run demonstrated.
+
+#### AutoLoop cycle 2 - Exact child handle fallback
+
+The next normal-PowerShell rerun after the five-second change again passed **2/5** and failed three tests. Health/outage/recovery, recorded-input update/upstream outage/recovery, and the two-run replay completed their functional assertions. Every failure occurred only in `stopBackend()` at the taskkill catch path, now line 110, with `Could not stop the owned backend process tree.` The observed duration was consistent with the three-second taskkill bound followed by the five-second close-confirmation bound. This run failed. The normal-PowerShell production-only audit remains verified at zero vulnerabilities.
+
+Inspection showed that the catch path only waited after the tree command failed. It never attempted termination through the retained Node child handle. Cycle 2 adds `child.kill('SIGKILL')` when taskkill throws and that exact child still has neither an exit code nor a signal code. An already-exited child is never targeted again. A false return or synchronous error from the fallback still requires the owned child's actual close event within five seconds. A missing close event fails cleanup, and port 8000 must reject connections afterward. No process is selected by its port or name. The taskkill arguments and three-second limit, five-second close confirmation, Vite teardown, and all global, test, and fixture bounds are preserved.
+
+Focused deterministic tests now live in `frontend/checks/backend-service.test.js`, outside Playwright's browser test directory. They execute the actual helper module with virtual child-process, HTTP, socket, and timer boundaries. The initial ten-case run against the missing-fallback helper passed five and failed five, including fallback-success and fallback-port checks. After the correction and three additional race/closure cases, all 13 tests passed. They cover tree success, exact-child fallback success, fallback throws and false returns with and without a concurrent exit, a reported successful kill without closure, open ports after either termination path, unknown port status, already-exited child, exit racing with taskkill failure, and no child started. Repeated successful stop does not trigger another termination.
+
+```powershell
+node --experimental-vm-modules --test .\frontend\checks\backend-service.test.js
+```
+
+| Cycle 2 verification on December 1, 2026 | Observed |
+| --- | --- |
+| Focused helper tests | 13 passed, zero failed or skipped. Node emitted its non-failing experimental VM-modules warning. No real process or provider connection was used by these tests. |
+| JavaScript syntax, ESLint, and production build | All 11 frontend JavaScript files passed `node --check`. ESLint passed with zero warnings. Vite 7.3.8 built 23 modules in 2.26 seconds. |
+| `pip check` | `No broken requirements found.` |
+| Functional browser tests and bounds | Playwright still lists exactly five tests in two files. Both browser specs and their application, API, candle, outage/recovery, replay ordering, database hash, and zero-Yahoo assertions match the assessed commit. The 45-second default, 75-second replay-test limit, 15-second replay fixture, and 120-second rerun bound are preserved. |
+| Loopback | The bounded Node connection probe again returned `EACCES`. The full browser suite was not started in the restricted shell. |
+| Safety and preservation | Credential/private-path scans passed across 73 candidate text files. `git diff --check` passed with Git's LF-to-CRLF notices. Instructor prompts and CSV matched the foundation byte for byte. Runtime SQLite, sidecars, dependencies, caches, and build output stayed ignored and untracked. The live database retained its documented SHA-256. Both project ports were free, with no remaining test process. |
+
+The failed recorded-input run again left its three-row constructed disposable database. Read-only inspection confirmed its fixture source, AAPL symbol, IDs 1 through 3, and prices 100 through 104 before removing only that database and its empty temporary directory. No process was terminated during this local cleanup, and the separate live recording was preserved.
+
+Cycle 2 ended awaiting real Windows fallback behavior across the complete suite and its final listener check. The subsequent successful normal-PowerShell result below completes those checks. The repeatable command runs from the project root with both service ports free.
+
+```powershell
+npm.cmd --prefix .\frontend run test:connection -- --global-timeout=120000
+```
+
+No staging, commit, merge, push, or Yahoo connection was performed in cycle 2.
+
+### Final normal-PowerShell verification after fallback
+
+The student reported the complete bounded Playwright suite passed **five tests in 39.3 seconds** after the exact-child fallback correction. Health, intentional outage, recovery, recorded-input updates, stale-response protection, and two-run offline replay all passed.
+
+| Final verification | Observed |
+| --- | --- |
+| Direct and proxied health endpoints | HTTP 200 with exact body `{"status":"healthy"}`. |
+| Intentional outage | Expected HTTP 500 and `ECONNREFUSED`. |
+| Recovery | The healthy browser state was restored. |
+| Chrome application errors | No unexpected application errors. |
+| Two-run offline replay | Six rows preserved with SHA-256 `824796bdb1735671dc73e27214e514829bc5500ab68627db2a250dc79778382a`. |
+| Final listener query | No rows for ports 8000 or 5173. |
+| Production-only npm audit | Zero vulnerabilities, from the earlier successful normal-PowerShell audit. |
+| npm version-update notice | Informational. No dependency or machine-level update was performed. |
+
+The two preliminary 2/5 cleanup failures above remain historical evidence. The exact-child fallback then passed the complete suite, including its real Windows process shutdown and final listener check. The recorded six-row replay fixture is separate from the 226-row Yahoo capture.
+
+Fresh non-loopback checks on December 1 passed all 79 backend tests in 32.053 seconds with the documented polling runner, `pip check`, all 13 focused cleanup tests, syntax for all 11 frontend JavaScript files, zero-warning ESLint, and the 23-module production build. The initial helper invocation omitted its required experimental VM flag and failed during import. The documented command passed all 13 tests. Node's VM-modules warning and the backend asyncio slow-task diagnostics were non-failing.
+
+Read-only SQLite review confirmed schema 1, integrity `ok`, no foreign-key violations, 226 unique observations, matching observation 193, and the exact live replay selection and OHLC. The live database's SHA-256 remained `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8`.
+
+The intended final file list is `README.md`, `docs/verification.md`, `handoffs/current.md`, `report.md`, `prompts/08b-part-4-1-submission-finalization.md`, `frontend/tests/backend-service.js`, and `frontend/checks/backend-service.test.js`. The last two contain the verified cleanup harness and its focused tests. Dependency files, instructor materials, runtime recording, and evidence images are preserved. This environment performed no Git write attempt during this continuation. Publication is delegated to one checked normal-PowerShell sequence that stages only these seven paths, scans the staged content, commits and pushes the feature, merges with `--no-ff`, verifies the merged tree, pushes `main`, and compares each local branch with its matching remote ref.
+
+The publication block was parsed without execution. Its read-only Git argument handling and native-command error checks were verified. The staged safety checker passed against an in-memory snapshot of the seven reviewed changes and rejected simulated unexpected paths, credential content, and private paths. No temporary index was created. The block verifies the staged list and content before displaying its diff, checks the merge's two parents and equality with the verified feature tree, and repeats helper tests, `pip check`, lint, build, safety, clean-state, and listener checks before pushing `main`. The final documentation/fix and merge SHAs are printed when that block runs, while this report links the already assessed implementation/evidence commit.
