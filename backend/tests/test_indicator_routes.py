@@ -219,7 +219,18 @@ class IndicatorRouteTests(unittest.IsolatedAsyncioTestCase):
             replay = await self.get(self.replay_query(position=0, observation_id=None, as_of=START), app=app)
             self.assertEqual(replay.status_code, 422)
 
-    async def test_only_one_new_http_operation_is_registered(self) -> None:
+    async def test_indicator_http_operations_and_websocket_routes_are_explicit(self) -> None:
         paths = self.app.openapi()["paths"]
-        self.assertEqual(set(paths), {"/api/health", "/api/history", "/api/replay/coverage", "/api/indicators/values"})
+        self.assertEqual(set(paths), {
+            "/api/health", "/api/history", "/api/replay/coverage", "/api/indicators/values",
+            "/api/indicators/types", "/api/indicators/configurations", "/api/indicators/configurations/{configuration_id}",
+        })
         self.assertEqual(set(paths["/api/indicators/values"]), {"get"})
+        self.assertEqual(sum(len(methods) for methods in paths.values()), 8)
+        routes = list(self.app.routes)
+        for route in self.app.routes:
+            included = getattr(route, "original_router", None)
+            if included is not None:
+                routes.extend(included.routes)
+        self.assertEqual({route.path for route in routes if route.__class__.__name__ == "APIWebSocketRoute"},
+                         {"/api/market-feed", "/api/replay/stream"})

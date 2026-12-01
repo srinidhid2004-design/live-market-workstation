@@ -14,6 +14,7 @@ from typing import Literal
 
 
 SCHEMA_VERSION = 1
+SUPPORTED_SCHEMA_VERSIONS = (1, 2)
 DEFAULT_DATABASE = Path(__file__).resolve().parents[1] / "data" / "observations.sqlite3"
 TimestampUnit = Literal["s", "ms", "us"]
 MICROSECONDS_PER_UNIT = {"s": 1_000_000, "ms": 1_000, "us": 1}
@@ -188,7 +189,10 @@ class ObservationStore:
         self.path = Path(path).resolve()
         with self._transaction() as connection:
             version = connection.execute("PRAGMA user_version").fetchone()[0]
-            if version == SCHEMA_VERSION:
+            if version in SUPPORTED_SCHEMA_VERSIONS:
+                if version == 2:
+                    from .migrations import validate_schema
+                    validate_schema(connection, versions=(2,))
                 return
             if version != 0:
                 raise UnsupportedSchemaVersion(f"Unsupported observation schema version: {version}.")

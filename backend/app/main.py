@@ -10,7 +10,9 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from starlette.datastructures import QueryParams
 
 from .candles import MINUTE
+from .configured_indicator_routes import configuration_router
 from .history import load_candles
+from .indicator_configurations import ConfigurationStore, ConfigurationUnavailable
 from .indicator_routes import indicator_router
 from .market_feed import DataMode, MarketFeed, ObservationProvider
 from .observations import DEFAULT_DATABASE, ObservationStore
@@ -77,6 +79,7 @@ def create_app(
     database_path: Path = DEFAULT_DATABASE,
     clock: Callable[[], datetime] = utc_now,
     replay_cumulative_fields: Mapping[str, str] | None = None,
+    configuration_database_path: Path | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(application: FastAPI):
@@ -90,6 +93,13 @@ def create_app(
             await feed.stop()
 
     application = FastAPI(title="Live Market Workstation", lifespan=lifespan)
+    configuration_store = None
+    if configuration_database_path is not None:
+        try:
+            configuration_store = ConfigurationStore(configuration_database_path)
+        except ConfigurationUnavailable:
+            pass
+    application.include_router(configuration_router(configuration_store))
     archive = ReplayArchive(database_path, cumulative_fields=replay_cumulative_fields)
     application.include_router(replay_router(
         archive,
@@ -106,6 +116,7 @@ def create_app(
     application.include_router(indicator_router(
         archive=archive, market_history=market_history, evaluation_time=_evaluation_time,
         clock=clock, replay_enabled=provider is None, utc_pattern=UTC_TIME,
+        configuration_store=configuration_store,
     ))
 
     @application.get("/api/health")

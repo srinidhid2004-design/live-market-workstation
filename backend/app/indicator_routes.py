@@ -8,7 +8,13 @@ from typing import cast
 from fastapi import APIRouter, HTTPException, Request
 from starlette.datastructures import QueryParams
 
-from .indicators import calculate_sma, validate_windows
+from .configured_indicator_routes import (
+    CONFIGURATION_ERRORS, SCOPE_FIELDS, configuration_http_error, public_configuration,
+    require_configuration_store,
+)
+from .indicator_configurations import ConfigurationConflict, ConfigurationStore
+from .indicator_registry import calculate_indicator, calculate_sma_pair
+from .indicators import validate_windows
 from .replay import MAX_EVENTS, ReplayArchive, ReplayUnavailable
 from .replay_routes import _worker
 from .timeframes import INTERVAL_MINUTES, SYMBOL, HistoryResponse, Interval, utc_text
@@ -21,6 +27,7 @@ MARKET_PARAMETERS = {
     "mode", "symbol", "interval", "short_window", "long_window", "as_of", "generation",
 }
 REPLAY_PARAMETERS = MARKET_PARAMETERS | {"source", "start", "end", "position", "observation_id"}
+CONFIGURATION_PARAMETERS = SCOPE_FIELDS | {"configuration_id", "configuration_version"}
 MarketHistory = Callable[[Request, Interval, datetime], Awaitable[HistoryResponse]]
 EvaluationTime = Callable[[str | None, datetime], datetime]
 
@@ -75,6 +82,7 @@ def indicator_router(
     *, archive: ReplayArchive, market_history: MarketHistory,
     evaluation_time: EvaluationTime, clock: Callable[[], datetime], replay_enabled: bool,
     utc_pattern: re.Pattern[str],
+    configuration_store: ConfigurationStore | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/api/indicators")
 
@@ -83,6 +91,9 @@ def indicator_router(
         query = request.query_params
         mode = query.get("mode", "market")
         allowed = REPLAY_PARAMETERS if mode == "replay" else MARKET_PARAMETERS
+        configured = "configuration_id" in query
+        if configured:
+            allowed = (allowed - {"short_window", "long_window"}) | CONFIGURATION_PARAMETERS
         keys = [key for key, _ in query.multi_items()]
         if (len(request.scope.get("query_string", b"")) > MAX_QUERY_BYTES
                 or mode not in {"market", "replay"} or len(keys) != len(set(keys))
@@ -90,13 +101,24 @@ def indicator_router(
                 or query.get("symbol", SYMBOL) != SYMBOL
                 or query.get("interval", "1m") not in INTERVAL_MINUTES):
             raise HTTPException(422, "Invalid indicator selection.")
+        if not configured:
+            try:
+                short_window = _integer(query.get("short_window", "5"), maximum=500, minimum=1)
+                long_window = _integer(query.get("long_window", "20"), maximum=500, minimum=1)
+                validate_windows(short_window, long_window)
+            except ValueError:
+                raise HTTPException(422, "Invalid SMA windows.") from None
         try:
-            short_window = _integer(query.get("short_window", "5"), maximum=500, minimum=1)
-            long_window = _integer(query.get("long_window", "20"), maximum=500, minimum=1)
-            validate_windows(short_window, long_window)
-        except ValueError:
-            raise HTTPException(422, "Invalid SMA windows.") from None
-        try:
+            configuration = None
+            if configured:
+                if not CONFIGURATION_PARAMETERS <= query.keys():
+                    raise ValueError
+                store = require_configuration_store(configuration_store)
+                scope = {key: query[key] for key in SCOPE_FIELDS}
+                configuration = await _worker(store.get, query["configuration_id"], scope)
+                version = _integer(query["configuration_version"], maximum=MAX_OBSERVATION_ID, minimum=1)
+                if configuration["configuration_version"] != version:
+                    raise ConfigurationConflict("stale_version")
             generation = _integer(query.get("generation", "0"), maximum=MAX_GENERATION)
             interval = cast(Interval, query.get("interval", "1m"))
             replay = None
@@ -117,15 +139,29 @@ def indicator_router(
                 "symbol": SYMBOL, "interval": interval, "source": source, "data_mode": data_mode,
                 "as_of": utc_text(evaluated_at), "generation": generation, "replay": replay,
             }
-            result = await _worker(
-                lambda: calculate_sma(
-                    history["candles"], history["metadata"], short_window=short_window,
-                    long_window=long_window, context=context,
-                ),
-            )
+            if configuration is not None:
+                if configuration["source"] != source or configuration["data_mode"] != data_mode:
+                    raise ValueError
+                context.update({
+                    "chart_key": configuration["chart_key"],
+                    "configuration_id": configuration["configuration_id"],
+                    "configuration_key": configuration["configuration_key"],
+                    "configuration_version": configuration["configuration_version"],
+                })
+                result = await _worker(lambda: calculate_indicator(
+                    configuration["indicator_type"], configuration["settings"],
+                    history["candles"], history["metadata"], context=context,
+                ))
+                return {**context, **result, "configuration": public_configuration(configuration)}
+            result = await _worker(lambda: calculate_sma_pair(
+                history["candles"], history["metadata"], short_window=short_window,
+                long_window=long_window, context=context,
+            ))
             return {**context, **result}
         except HTTPException:
             raise
+        except CONFIGURATION_ERRORS as error:
+            raise configuration_http_error(error) from None
         except (KeyError, ValueError):
             raise HTTPException(422, "Invalid indicator selection.") from None
         except (ReplayUnavailable, TimeoutError):

@@ -6,12 +6,17 @@ import {
 } from '../indicatorView.js'
 import { intervals, symbol, useMarketFeed } from '../marketFeed.js'
 import { useReplayFeed } from '../replayFeed.js'
+import { configurationColor, configuredSeriesPoints } from '../configurationView.js'
+import ConfiguredIndicators from './ConfiguredIndicators.vue'
 import ReplayControls from './ReplayControls.vue'
 
 const props = defineProps({ replay: Boolean })
 const chartHost = ref(null)
 const candles = ref([])
 const selected = ref(null)
+const savedIndicatorsOpen = ref(false)
+const configuredResults = ref([])
+const configuredSeries = new Map()
 const shortWindow = ref(String(defaultWindows.short))
 const longWindow = ref(String(defaultWindows.long))
 const appliedWindows = ref(defaultWindows)
@@ -57,7 +62,7 @@ const sourceNames = {
   yahoo_finance: 'Yahoo Finance',
   constructed_test: 'Constructed test data',
 }
-const dataModes = { synthetic: 'Synthetic', recorded: 'Recorded', live: 'Live', replay: 'Replay' }
+const dataModes = { synthetic: 'Synthetic', recorded: 'Recorded', constructed: 'Constructed', live: 'Live', replay: 'Replay' }
 const transportLabels = { connecting: 'Connecting', connected: 'Connected', disconnected: 'Disconnected' }
 const feedLabels = {
   connecting: 'Connecting',
@@ -273,9 +278,33 @@ function evidenceLabel(value) {
   return value.charAt(0).toUpperCase() + value.slice(1)
 }
 
+watch(configuredResults, (results) => {
+  if (!chart) return
+  const currentKeys = new Set(results.map(result => result.configuration.configuration_key))
+  for (const [key, series] of configuredSeries) {
+    if (!currentKeys.has(key)) {
+      chart.removeSeries(series)
+      configuredSeries.delete(key)
+    }
+  }
+  for (const result of results) {
+    const key = result.configuration.configuration_key
+    let series = configuredSeries.get(key)
+    if (!series) {
+      series = chart.addSeries(LineSeries, {
+        color: result.color ?? configurationColor(key), lineWidth: 2, priceLineVisible: false, lastValueVisible: false,
+      })
+      configuredSeries.set(key, series)
+    }
+    series.applyOptions({ color: result.color ?? configurationColor(key) })
+    series.setData(configuredSeriesPoints(result))
+  }
+}, { flush: 'sync' })
+
 onBeforeUnmount(() => {
   requests.retire()
   chart?.remove()
+  chart = undefined
 })
 </script>
 
@@ -364,6 +393,11 @@ onBeforeUnmount(() => {
         </table>
       </div>
     </section>
+
+    <button type="button" @click="savedIndicatorsOpen = !savedIndicatorsOpen">
+      {{ savedIndicatorsOpen ? 'Hide saved indicators' : 'Configure saved indicators' }}
+    </button>
+    <ConfiguredIndicators v-if="savedIndicatorsOpen" :context="indicatorContext" @values="configuredResults = $event" />
 
     <template v-if="selected">
       <label for="inspect-candle">Inspect candle (UTC)</label>
