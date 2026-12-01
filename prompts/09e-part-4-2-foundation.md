@@ -376,3 +376,27 @@ Then provide one exact normal-PowerShell block that:
 8. Confirms the worktree and index are clean.
 
 Do not merge into `main`. Stop after preparing the reviewed manual publication block and report the exact changed files and final decisions.
+
+## Professor-material compatibility follow-up
+
+The student confirmed that the original foundation was committed and pushed as `a8798d10b010963d54171e76d5953304bfd1c54b` on `feature/assignment-4-part-2`. Begin this separate follow-up from that clean synchronized commit. Preserve it without amendment, rewriting, or force-push. Keep main and origin/main at `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f`. The earlier foundation-publication instructions above are historical and must not be reused with their old feature baseline.
+
+Read all three professor PDFs completely as architecture references:
+
+- [In-class Activity 3] Working with the Decision API
+- [In-class Activity 4] Building an Agent in the Trading App
+- [In-class Activity 5] Coordinating Trading Agents
+
+Their implementation prompts do not authorize Part 4.3. Keep Part 4.2 deterministic and provider-independent. Install no OpenAI client or Agents SDK; add no key or .env change; implement no Decision API, chat assistant, Scanner/Decision Agent, probabilities, watchlist monitor, or automated agent trading. Make no OpenAI or Yahoo request. Change no application source, test, dependency, database, evidence image, Git history, Part 4.1 report, or protected recording. Do not stage, commit, or push.
+
+Update only the existing seven planning/continuity files listed in this prompt. Add concise “Part 4.3 compatibility informed by Activities 3–5” guidance to the implementation plan and relevant design/handoff records:
+
+1. Part 4.2 SMA, paper-account actions, and backtests are deterministic Python calculations, never model decisions or model probabilities. A later Decision API result is an assessment and cannot directly mutate an account.
+2. Vue, future handlers, and future agents call the same backend account/action services. Tools wrap existing indicator/accounting/order/fill functions. Only the application service validates and applies simulated actions.
+3. Plan durable paper_positions.position_version, initially zero and increasing only on fills. Every buy/sell/close supplies expected_position_version; store the accepted order's decision-basis version and reject a new stale version safely. Preserve fixed close quantity, one pending order, atomic fill checks, stable IDs, and broader account state_version.
+4. After timeout/lost response, retrieve the recorded outcome using the original stable request ID before retrying. An identical retry returns the original result; a conflicting payload fails. Delayed/mismatched symbol, interval, account, replay generation, dataset, snapshot, or position version cannot change the current interface/account.
+5. Keep signals/actions bound to exact symbol/interval/source/mode, cutoff or observation watermark, candle/dataset fingerprint, configuration version, account ID, and position version. Preserve missing/stale/partial/unavailable evidence.
+6. Future application-controlled LONG may request buy only when flat; EXIT close only when long; HOLD/WAIT create no order. SHORT is unsupported and must never silently become sell or a short position. Recheck the current position version.
+7. Add planned deterministic tests for stale expected versions, identical retry after ambiguous response, conflicting payloads, delayed/mismatched account/snapshot results, HOLD/WAIT no order, SHORT no mutation, and future wrapper calls sharing manual-action services.
+
+Keep the approved implementation order, numeric examples, long-only scope, migration protections, recording hash, and report boundaries unchanged. Rerun Markdown/local links, safety scans, protected/prompt/data hashes, read-only SQLite integrity, pip check, and git diff --check. Report exact modifications and prepare a revised normal-PowerShell block for a separate follow-up commit/push. Stop for review before staging, committing, pushing, merging, dependencies, migration, or feature implementation.

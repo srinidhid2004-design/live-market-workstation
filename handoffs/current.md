@@ -1,10 +1,10 @@
 # Current handoff
 
-## Current checkpoint - Part 4.2 foundation
+## Current checkpoint - professor-material planning refinements
 
-The December 1, 2026 checkpoint records student approval of the [Part 4.2 implementation plan](../docs/part-4-2-implementation-plan.md) with its final scope refinements. It changes governance and planning documentation only. No indicator, simulated account, accounting, backtest, migration, historical retrieval, or CI workflow has been implemented. The new [student foundation prompt](../prompts/09e-part-4-2-foundation.md) records the attached instructions with the private root path normalized. Original instructor prompts and the Part 4.1 report/evidence remain unchanged.
+The original approved Part 4.2 foundation was committed and pushed as `a8798d10b010963d54171e76d5953304bfd1c54b` (`Plan Assignment 4.2 implementation`). This December 1, 2026 documentation-only refinement begins from that clean synchronized commit on `feature/assignment-4-part-2`. Local/remote main remain at `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f`. Both actual GitHub refs were checked read-only. Do not amend/rewrite/force-push the foundation or merge main. The separate reviewed manual block prepares `Refine Part 4.2 compatibility planning`; this session stages, commits, and pushes nothing.
 
-Branch `feature/assignment-4-part-2` starts at `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f` (`Record Assignment 4.1 publication`), matching local and verified remote `main`. Preflight found a clean worktree/index. The managed shell could not create the branch because Git lock-file writes are unavailable. The student created it in normal PowerShell, and the shell confirmed the branch and exact SHA. The managed session performs no staging, commit, push, or change to `main`. The reviewed normal-PowerShell block stages only the seven planning files, commits `Plan Assignment 4.2 implementation`, and pushes only the feature branch, with main unchanged.
+All three Activities 3–5 PDFs were read completely (14, 14, and 15 pages), including embedded screenshots. Treat their implementation prompts only as architecture reference. The [student prompt](../prompts/09e-part-4-2-foundation.md) records this follow-up and its corrected baseline. No source/test/dependency, SDK/key, provider call, migration, runtime data, report, evidence image, or feature behavior changed.
 
 The existing application has three HTTP routes, two WebSocket routes, three Vue components, and schema-v1 SQLite observations. All 40 Python pins and 133 applicable Windows npm package entries match their locks, and `pip check` passes. The read-only runtime check found 226 unique observations, maximum ID 226, integrity `ok`, no foreign-key violations, and unchanged SHA-256 `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8`. No Yahoo connection or service was started.
 
@@ -17,6 +17,14 @@ The original ignored `backend/data/observations.sqlite3` and its documented hash
 Required indicator/account/backtest behavior uses HTTP with bounded requests/results and stale-response rejection. Keep existing market/replay WebSockets unchanged. New paper/backtest notification sockets are deferred unless later testing proves committed-action HTTP refresh insufficient; they cannot block completion. Routine tests remain offline. One bounded unadjusted AAPL daily historical demonstration may occur only after separate authorization with provenance and an immutable snapshot. No new dependency is approved or needed.
 
 Hand-calculated expectations remain SMA crossovers at candles 5/7, manual cash/equity 1025 with realized P&L 25, and constructed backtest equity 948 with four shares open and one unfilled final close. These are planning expectations only. See the [approval verification](../docs/verification.md#part-42-approved-plan-refinements) and the plan's added acceptance matrix for pending-order, quantity, clock, copy-migration, HTTP, and preservation checks. Markdown/links, safety/preservation, pip check, read-only SQLite, and diff checks passed. CIM listener access was blocked; checked netstat found no project listeners. Publication-block syntax and 16 fully stubbed scenarios passed without actual Git writes. Stop after preparing the reviewed manual feature-only publication block; implementation requires its next assigned checkpoint.
+
+## Part 4.3 compatibility informed by Activities 3–5
+
+The [compatibility section](../docs/part-4-2-implementation-plan.md#part-43-compatibility-informed-by-activities-35) keeps Part 4.2 deterministic with no model decisions/probabilities. Future assessments cannot mutate accounts directly. Vue and any later handler/tool must reuse the same account/action service. Planned position_version starts at zero and advances only on fills; account state_version remains the broader event sequence. All buy/sell/close requests carry expected_position_version, retained on accepted orders with immutable evidence. Lookup idempotency first so an identical retry after a fill returns its original result. New stale versions fail without mutation.
+
+Retrieve an ambiguous outcome by its original request ID before retrying; conflicting payloads fail. Reject delayed/mismatched symbol, interval, account, replay generation, dataset, snapshot, or position version. Preserve missing/stale/partial/unavailable evidence. A future separately authorized LONG may request buy only when flat; EXIT close only when long; HOLD/WAIT create no order; SHORT remains unsupported without mutation. Thin-wrapper tests use offline fakes/service spies, not an installed SDK. Keep the one-pending-order, fixed close quantity, numeric examples/order, original recording hash, HTTP scope, and Part 4.1 report protections unchanged.
+
+Stop for review after documentation checks and preparation of the separate feature-only publication block. No Part 4.3 integration or Part 4.2 feature implementation is authorized by this refinement.
 
 ## Published Part 4.1 history
 
@@ -76,7 +84,7 @@ Prompt 07 started at `54da86d` on `feature/assignment-4-part-1`, with `main` at 
 
 ## Outstanding decisions and next task
 
-- Publish only the approved planning files through the reviewed normal-PowerShell feature-only block, then begin SMA only at its separately assigned implementation checkpoint. Do not merge main or implement behavior in this planning finalization.
+- Review this professor-material follow-up, then use its separate normal-PowerShell block only when ready to publish the seven planning files on top of a8798d10. Keep main unchanged. Begin SMA only at the next assigned implementation checkpoint; do not implement Part 4.3 now.
 - Yahoo per-candle volume mapping remains unverified. Keep the course disclosure current as tools or models change.
 
 ## Prompt 2A connectivity retry

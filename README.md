@@ -24,6 +24,8 @@ The student approved this planning and governance foundation with the [final dec
 
 The Part 4.1 initialization/live-writer commands below document the existing workflow and captured evidence. Do not run them against the protected original recording during Part 4.2 development. Separate v2 runtime selection and migration are future implementation work; this checkpoint changes no startup behavior.
 
+The original Part 4.2 foundation was committed and pushed as `a8798d10b010963d54171e76d5953304bfd1c54b`. The current documentation-only follow-up begins from that clean synchronized feature commit and leaves main at `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f`. [Activities 3–5 compatibility](docs/part-4-2-implementation-plan.md#part-43-compatibility-informed-by-activities-35) adds planned fill-only position versions, expected-version action validation, immutable evidence, and request-ID outcome retrieval. Part 4.2 remains deterministic; future assessment/tools reuse the same application services and cannot bypass action validation. No model, SDK, key, agent, watchlist, or provider integration is added.
+
 ## Stack and prerequisites
 
 | Layer | Planned technology | Checked on this computer |
