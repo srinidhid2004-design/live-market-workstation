@@ -226,10 +226,11 @@ class IndicatorRouteTests(unittest.IsolatedAsyncioTestCase):
             "/api/indicators/types", "/api/indicators/configurations", "/api/indicators/configurations/{configuration_id}",
             "/api/paper/accounts", "/api/paper/accounts/{account_id}", "/api/paper/accounts/{account_id}/actions",
             "/api/paper/accounts/{account_id}/orders/by-request/{request_id}", "/api/paper/accounts/{account_id}/orders",
-            "/api/paper/accounts/{account_id}/fills",
+            "/api/paper/accounts/{account_id}/fills", "/api/paper/accounts/{account_id}/pnl",
+            "/api/paper/accounts/{account_id}/reset",
         })
         self.assertEqual(set(paths["/api/indicators/values"]), {"get"})
-        self.assertEqual(sum(len(methods) for methods in paths.values()), 15)
+        self.assertEqual(sum(len(methods) for methods in paths.values()), 17)
         routes = list(self.app.routes)
         for route in self.app.routes:
             included = getattr(route, "original_router", None)

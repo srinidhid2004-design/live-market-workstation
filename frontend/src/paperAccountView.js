@@ -3,6 +3,7 @@ import { canonicalJson } from './indicatorView.js'
 export const defaultStartingCash = '1000'
 export const defaultQuantity = '1'
 export const simulatedAccountLabel = 'Simulated account \u2014 no real orders'
+export const simulatedPnlLabel = 'Simulated P&L \u2014 no real orders'
 
 export function validateAccountCreation(name, startingCash) {
   const errors = { name: '', startingCash: '' }
@@ -37,6 +38,13 @@ export function exactAmount(value) {
   return value.denominator === '1' ? value.numerator : `${value.numerator} / ${value.denominator}`
 }
 
+export function displayAmount(value, field) {
+  if (!value) return 'Unavailable'
+  if (typeof value[`${field}_display`] === 'string') return value[`${field}_display`]
+  if (typeof value[`${field}_dec`] === 'string') return value[`${field}_dec`]
+  return exactAmount(value[field])
+}
+
 export function paperViewIdentity(context) {
   if (!context) return ''
   return canonicalJson({
@@ -50,6 +58,9 @@ export function paperViewIdentity(context) {
 
 const messages = {
   stale_position_version: 'The position changed. Review the refreshed account before submitting a new action.',
+  stale_state_version: 'The account changed. Review its refreshed state and confirm the reset again.',
+  account_archived: 'This simulated account is archived. Its history remains available, but it cannot accept new actions.',
+  confirmation_required: 'Confirm that reset archives this simulated account and preserves its history.',
   pending_order_exists: 'A simulated order is already pending. Hold and wait remain available.',
   no_position: 'There is no simulated position to close.',
   request_conflict: 'This request ID belongs to a different action. Its original outcome is preserved.',
@@ -76,6 +87,7 @@ export function initialPaperAccountView() {
   return {
     available: null, activeContext: null, accounts: [], selectedAccountId: '', account: null,
     orders: [], fills: [], orderCursor: null, fillCursor: null, accountCursor: null,
+    pnl: [], pnlCursor: null, pnlReading: false, pnlError: '', resetResult: null,
     reading: false, writing: false, notice: '', reviewRequired: false,
     unresolved: null, lookupResult: null, lastRequestId: null,
   }
@@ -88,12 +100,27 @@ function validAccount(account) {
     && Number.isInteger(account.quantity) && account.quantity >= 0
     && Number.isInteger(account.position_version) && account.position_version >= 0
     && Number.isInteger(account.state_version) && account.state_version >= 0
+    && ['active', 'archived'].includes(account.state)
+}
+
+function validPnl(items, account) {
+  return Array.isArray(items) && items.every(row => row.account_id === account.account_id && row.symbol === account.symbol
+    && row.context_id === account.context_id && row.source === account.source && row.data_mode === account.data_mode
+    && typeof row.snapshot_id === 'string' && row.simulated === true
+    && ['fill', 'completed_candle'].includes(row.event_type))
 }
 
 function activeContextMatchesView(execution, view) {
   return execution === null || (execution && execution.source === view.source && execution.symbol === view.symbol
     && execution.interval === view.interval && (view.mode === 'replay' ? execution.data_mode === 'replay'
       : ['live', 'constructed'].includes(execution.data_mode)))
+}
+
+export function paperSelectionIdentity(view) {
+  if (!view) return ''
+  return canonicalJson({ mode: view.mode, source: view.source, data_mode: view.data_mode,
+    symbol: view.symbol, interval: view.interval, start: view.start ?? null, end: view.end ?? null,
+    selection_generation: view.selection_generation ?? null })
 }
 
 export function createPaperAccountRequests({ fetcher = globalThis.fetch, receive }) {
@@ -189,37 +216,52 @@ export function createPaperAccountRequests({ fetcher = globalThis.fetch, receive
       if (!isCurrent()) return
       if (account.generation !== selectedGeneration || !accountMatchesView(account)
         || !activeContextMatchesView(account.active_context, context)) throw new Error('Retired account projection.')
-      if (state.account && account.position_version !== state.account.position_version) {
+      if (state.account && (account.position_version !== state.account.position_version
+        || account.state_version !== state.account.state_version)) {
         looking?.abort()
         looking = undefined
         markInterruptedWrite()
       }
-      update({ account, activeContext: account.active_context, unresolved: unresolvedFor(selectedAccount), writing: Boolean(writing) })
-      const [orders, fills] = await Promise.all([
+      update({ account, accounts: state.accounts.map(item => item.account_id === account.account_id ? account : item),
+        activeContext: account.active_context, unresolved: unresolvedFor(selectedAccount), writing: Boolean(writing), pnlReading: true })
+      const [orderResult, fillResult, pnlResult] = await Promise.allSettled([
         request(`/api/paper/accounts/${encodeURIComponent(selectedAccount)}/orders?limit=100`, {}, controller),
         request(`/api/paper/accounts/${encodeURIComponent(selectedAccount)}/fills?limit=100`, {}, controller),
+        request(`/api/paper/accounts/${encodeURIComponent(selectedAccount)}/pnl?limit=100`, {}, controller),
       ])
       if (!isCurrent()) return
-      if (!Array.isArray(orders.items) || !Array.isArray(fills.items)
-        || [...orders.items, ...fills.items].some(item => item.account_id !== selectedAccount)) {
-        throw new Error('Unexpected simulated history.')
+      if (orderResult.status === 'fulfilled' && fillResult.status === 'fulfilled'
+        && Array.isArray(orderResult.value.items) && Array.isArray(fillResult.value.items)
+        && [...orderResult.value.items, ...fillResult.value.items].every(item => item.account_id === selectedAccount)) {
+        update({ orders: orderResult.value.items, fills: fillResult.value.items,
+          orderCursor: orderResult.value.next_cursor, fillCursor: fillResult.value.next_cursor })
+      } else {
+        update({ notice: 'The current simulated order or fill history is unavailable. Previously loaded history is preserved.' })
       }
-      update({ orders: orders.items, fills: fills.items, orderCursor: orders.next_cursor, fillCursor: fills.next_cursor })
+      if (pnlResult.status === 'fulfilled' && validPnl(pnlResult.value.items, account)) {
+        update({ pnl: pnlResult.value.items, pnlCursor: pnlResult.value.next_cursor, pnlError: '' })
+      } else {
+        update({ pnlError: 'Simulated P&L history is unavailable. Previously loaded history is preserved. Refresh to try again.' })
+      }
     } catch {
       if (isCurrent()) update({ notice: 'The current simulated account or history is unavailable. Refresh to try again.' })
     } finally {
-      if (isCurrent()) update({ reading: false })
+      if (isCurrent()) update({ reading: false, pnlReading: false })
     }
   }
 
-  async function load(nextContext, preferredAccountId = state.selectedAccountId) {
+  async function load(nextContext, preferredAccountId = state.selectedAccountId, knownAccounts = []) {
+    const retained = context && state.account && preferredAccountId === state.selectedAccountId
+      && paperSelectionIdentity(context) === paperSelectionIdentity(nextContext) ? state : null
     retire()
     if (!nextContext) return
     context = nextContext
     const selectedGeneration = generation
     const controller = new AbortController()
     reading = controller
-    update({ reading: true })
+    update(retained ? { ...retained, account: { ...retained.account, action_basis: null, active_context: null },
+      activeContext: null, reading: true, writing: false, pnlReading: false,
+      unresolved: unresolvedFor(retained.selectedAccountId), lookupResult: null } : { reading: true })
     try {
       const body = await request(`/api/paper/accounts?${query({ limit: 100 })}`, {}, controller)
       if (generation !== selectedGeneration || controller.signal.aborted) return
@@ -227,9 +269,15 @@ export function createPaperAccountRequests({ fetcher = globalThis.fetch, receive
         || !body.accounts.every(validAccount) || !activeContextMatchesView(body.active_context, context)) {
         throw new Error('Unexpected simulated accounts.')
       }
-      const selected = body.accounts.find(account => account.account_id === preferredAccountId) ?? body.accounts[0]
+      // A newly created/reset account may be outside the first bounded list page.
+      // These identities come from the accepted response; current values still require GET.
+      const accounts = [...body.accounts]
+      for (const known of [...knownAccounts, ...(retained ? [retained.account] : [])]) {
+        if (validAccount(known) && !accounts.some(item => item.account_id === known.account_id)) accounts.push(known)
+      }
+      const selected = accounts.find(account => account.account_id === preferredAccountId) ?? accounts[0]
       update({
-        available: body.available, activeContext: body.active_context, accounts: body.accounts,
+        available: body.available, activeContext: selected ? null : body.active_context, accounts,
         selectedAccountId: selected?.account_id ?? '', accountCursor: body.next_cursor,
         unresolved: unresolvedFor(selected?.account_id), reviewRequired: reviewAccounts.has(selected?.account_id), reading: false,
       })
@@ -252,7 +300,8 @@ export function createPaperAccountRequests({ fetcher = globalThis.fetch, receive
     historyRequests.clear()
     markInterruptedWrite()
     update({
-      selectedAccountId: accountId, account: null, orders: [], fills: [], orderCursor: null, fillCursor: null,
+      selectedAccountId: accountId, account: null, orders: [], fills: [], pnl: [], orderCursor: null, fillCursor: null,
+      pnlCursor: null, pnlReading: false, pnlError: '',
       lookupResult: null, reviewRequired: reviewAccounts.has(accountId), unresolved: unresolvedFor(accountId), notice: '', writing: false,
     })
     await refresh()
@@ -279,7 +328,12 @@ export function createPaperAccountRequests({ fetcher = globalThis.fetch, receive
         creationAttempt = undefined
         writing = undefined
         update({ writing: false, unresolved: null, notice: 'Simulated account created.' })
-        await load(context, body.account_id)
+        await load(context, body.account_id, [body])
+      } else if (attempt.kind === 'reset') {
+        if (body.old_account_id !== attempt.accountId || !resetAccountMatches(body.account, attempt)) {
+          throw new Error('Unexpected simulated reset result.')
+        }
+        await acceptReset(attempt, body.account)
       } else {
         if (!['pending', 'filled', 'rejected', 'cancelled', 'unchanged'].includes(body.outcome)
           || (attempt.noOp ? body.order !== null || body.fill !== null
@@ -345,7 +399,7 @@ export function createPaperAccountRequests({ fetcher = globalThis.fetch, receive
 
   async function action(action, quantity) {
     const account = state.account
-    if (!context || !account || writing) return false
+    if (!context || !account || writing || account.state !== 'active') return false
     const noOp = ['hold', 'wait'].includes(action)
     if (!noOp && (state.reviewRequired || state.unresolved || account.pending_order || !account.action_basis)) return false
     if (!noOp && !account.action_basis) {
@@ -365,30 +419,80 @@ export function createPaperAccountRequests({ fetcher = globalThis.fetch, receive
     return submit(attempt)
   }
 
+  function resetAccountMatches(account, attempt) {
+    return validAccount(account) && account.creation_request_id === attempt.payload.request_id
+      && account.supersedes_account_id === attempt.accountId
+      && account.name === attempt.payload.name
+      && account.initial_cash_dec === (attempt.payload.initial_cash ?? defaultStartingCash)
+      && ['source', 'data_mode', 'symbol', 'replay_start_utc', 'replay_end_utc']
+        .every(field => (account[field] ?? null) === (attempt.previousAccount[field] ?? null))
+  }
+
+  async function acceptReset(attempt, account) {
+    const selectedContext = context
+    attempts.delete(attempt.accountId)
+    writing = undefined
+    const archived = { ...attempt.previousAccount, state: 'archived' }
+    await load(selectedContext, account.account_id, [archived, account])
+    if (context === selectedContext && state.selectedAccountId === account.account_id) {
+      update({ resetResult: { oldAccountId: attempt.accountId, newAccountId: account.account_id,
+        requestId: attempt.payload.request_id }, unresolved: null,
+      notice: `Simulated account ${attempt.accountId} was archived. Account ${account.account_id} is selected; earlier history is preserved.` })
+    }
+  }
+
+  async function reset(name, initialCash, confirmed, expectedStateVersion = state.account?.state_version) {
+    const account = state.account
+    if (!context || !account || account.state !== 'active' || writing || state.unresolved
+      || state.reading || !state.available || !state.activeContext) return false
+    if (!confirmed) {
+      update({ notice: paperReason('confirmation_required') })
+      return false
+    }
+    const validation = validateAccountCreation(name, initialCash ?? defaultStartingCash)
+    if (!validation.valid || !Number.isInteger(expectedStateVersion) || expectedStateVersion < 0) return false
+    const attempt = {
+      kind: 'reset', accountId: account.account_id, previousAccount: structuredClone(account),
+      payload: { confirm: 'archive_and_create', request_id: globalThis.crypto.randomUUID(),
+        name: validation.name, initial_cash: validation.initialCash, expected_state_version: expectedStateVersion },
+      url: `/api/paper/accounts/${encodeURIComponent(account.account_id)}/reset`, ambiguous: false, checkedMissing: false,
+    }
+    attempts.set(account.account_id, attempt)
+    return submit(attempt)
+  }
+
   async function checkOutcome() {
     const attempt = state.unresolved
     if (!context || !attempt || looking) return false
     const selectedGeneration = generation
     const selectedAccount = state.selectedAccountId
     const positionVersion = state.account?.position_version
+    const stateVersion = state.account?.state_version
     const controller = new AbortController()
     looking = controller
     const isCurrent = () => current(selectedGeneration, selectedAccount) && looking === controller
       && !controller.signal.aborted && state.account?.position_version === positionVersion
+      && state.account?.state_version === stateVersion
     try {
       let result
-      if (attempt.kind === 'create') {
+      if (['create', 'reset'].includes(attempt.kind)) {
         const body = await request(`/api/paper/accounts?${query({ limit: 100, creation_request_id: attempt.payload.request_id })}`, {}, controller)
         if (!isCurrent()) return false
         const found = body.accounts?.find(account => account.creation_request_id === attempt.payload.request_id)
         if (found) {
+          if (attempt.kind === 'reset') {
+            if (!resetAccountMatches(found, attempt)) throw new Error('Unexpected recorded reset account.')
+            await acceptReset(attempt, found)
+            return true
+          }
+          if (!validAccount(found)) throw new Error('Unexpected recorded creation account.')
           creationAttempt = undefined
           update({ unresolved: null, notice: 'The original simulated account creation was found.' })
-          await load(context, found.account_id)
+          await load(context, found.account_id, [found])
           return true
         }
         attempt.checkedMissing = true
-        update({ unresolved: { ...attempt }, notice: 'The creation request was not found in this account page. Its original request ID is retained.' })
+        update({ unresolved: { ...attempt }, notice: 'The account creation or reset request was not found. Its original request ID is retained.' })
         return false
       }
       result = await request(`/api/paper/accounts/${encodeURIComponent(attempt.accountId)}/orders/by-request/${encodeURIComponent(attempt.payload.request_id)}`, {}, controller)
@@ -404,6 +508,7 @@ export function createPaperAccountRequests({ fetcher = globalThis.fetch, receive
         attempt.checkedMissing = true
         update({ unresolved: { ...attempt }, notice: attempt.kind === 'create'
           ? 'No recorded account creation was found. The original request ID is retained. No new request was submitted.'
+          : attempt.kind === 'reset' ? 'No recorded account reset was found. The original request ID is retained. No new request was submitted.'
           : 'No recorded order was found. The original request ID is retained. No new request was submitted.' })
       } else update({ notice: 'The original request outcome is still unavailable. Its request ID is retained.' })
       return false
@@ -419,6 +524,8 @@ export function createPaperAccountRequests({ fetcher = globalThis.fetch, receive
       || !state.account?.action_basis || state.account.context_id !== attempt.payload.context_id)) return false
     if (attempt.kind === 'create' && (!state.activeContext || !['source', 'data_mode', 'symbol']
       .every(field => state.activeContext[field] === attempt.payload[field]))) return false
+    if (attempt.kind === 'reset' && (attempt.accountId !== state.selectedAccountId
+      || state.account?.context_id !== attempt.previousAccount.context_id)) return false
     attempt.checkedMissing = false
     return submit(attempt)
   }
@@ -430,24 +537,31 @@ export function createPaperAccountRequests({ fetcher = globalThis.fetch, receive
   }
 
   async function moreHistory(kind) {
-    if (!['orders', 'fills'].includes(kind)) return
-    const cursor = kind === 'orders' ? state.orderCursor : state.fillCursor
+    if (!['orders', 'fills', 'pnl'].includes(kind)) return
+    const cursorKey = { orders: 'orderCursor', fills: 'fillCursor', pnl: 'pnlCursor' }[kind]
+    const cursor = state[cursorKey]
     if (!context || !state.account || !cursor) return
     const selectedGeneration = generation
     const selectedAccount = state.selectedAccountId
     const positionVersion = state.account.position_version
+    const stateVersion = state.account.state_version
     const controller = new AbortController()
     historyRequests.add(controller)
     const serial = readSerial
+    const isCurrent = () => current(selectedGeneration, selectedAccount) && serial === readSerial
+      && state.account.position_version === positionVersion && state.account.state_version === stateVersion
     try {
       const result = await request(`/api/paper/accounts/${encodeURIComponent(selectedAccount)}/${kind}?${new URLSearchParams({ limit: 100, cursor })}`, {}, controller)
-      if (!current(selectedGeneration, selectedAccount) || serial !== readSerial || state.account.position_version !== positionVersion) return
+      if (!isCurrent()) return
       if (!Array.isArray(result.items) || result.items.some(item => item.account_id !== selectedAccount)) throw new Error('Unexpected history page.')
-      const id = kind === 'orders' ? 'order_id' : 'fill_id'
+      if (kind === 'pnl' && !validPnl(result.items, state.account)) throw new Error('Unexpected simulated P&L page.')
+      const id = { orders: 'order_id', fills: 'fill_id', pnl: 'snapshot_id' }[kind]
       const rows = new Map([...state[kind], ...result.items].map(item => [item[id], item]))
-      update({ [kind]: [...rows.values()], [kind === 'orders' ? 'orderCursor' : 'fillCursor']: result.next_cursor })
+      update({ [kind]: [...rows.values()], [cursorKey]: result.next_cursor, ...(kind === 'pnl' ? { pnlError: '' } : {}) })
     } catch {
-      if (current(selectedGeneration, selectedAccount)) update({ notice: 'The next simulated history page is unavailable.' })
+      if (isCurrent()) update(kind === 'pnl'
+        ? { pnlError: 'The next simulated P&L page is unavailable. Previously loaded history is preserved.' }
+        : { notice: 'The next simulated history page is unavailable.' })
     } finally {
       historyRequests.delete(controller)
     }
@@ -473,5 +587,5 @@ export function createPaperAccountRequests({ fetcher = globalThis.fetch, receive
     }
   }
 
-  return { load, select, refresh, create, action, checkOutcome, retryOriginal, acknowledgeReview, moreHistory, moreAccounts, retire }
+  return { load, select, refresh, create, action, reset, checkOutcome, retryOriginal, acknowledgeReview, moreHistory, moreAccounts, retire }
 }

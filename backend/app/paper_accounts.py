@@ -17,9 +17,10 @@ from uuid import uuid4
 
 from .migrations import MigrationError, guard_writable_target, validate_schema
 from .observations import StoredObservation, decode_stored_observation
+from .indicators import candle_fingerprint
 from .paper_math import (
     AccountState, PaperMathError, decimal_text, fill, fraction_value,
-    initial_state, money_text, parse_decimal, rational_fields, validate_quantity,
+    initial_state, money_text, parse_decimal, rational_fields, validate_quantity, valuation,
 )
 
 
@@ -31,6 +32,7 @@ INTERVALS = {"1m", "5m", "15m", "1h", "1d"}
 MODES = {"live", "constructed", "replay"}
 SIMULATED_LABEL = "Simulated account \u2014 no real orders"
 FILL_RULE = "A simulated accepted order fills once at the next eligible observed price after submission, with zero fees."
+PNL_LABEL = "Simulated P&L \u2014 no real orders"
 
 
 class PaperValidation(ValueError):
@@ -188,8 +190,13 @@ class PaperStore:
                 db.execute("PRAGMA foreign_keys=ON")
                 if not write:
                     db.execute("PRAGMA query_only=ON")
-                validate_schema(db, versions=(2,))
-                yield db
+                    db.execute("BEGIN")
+                try:
+                    validate_schema(db, versions=(2,))
+                    yield db
+                finally:
+                    if not write and db.in_transaction:
+                        db.execute("ROLLBACK")
         except (sqlite3.Error, OSError, MigrationError) as error:
             raise PaperUnavailable() from error
 
@@ -254,7 +261,7 @@ class PaperStore:
         pending = db.execute("SELECT * FROM paper_orders WHERE account_id=? AND status='pending'", (account["account_id"],)).fetchone()
         result = {key: account[key] for key in (
             "name", "currency", "state", "context_id", "creation_request_id", "data_mode", "symbol", "initial_cash_dec", "cash_dec",
-            "created_at_utc", "replay_start_utc", "replay_end_utc", "latest_executable_source_time_utc", "evaluated_at_utc", "state_version",
+            "created_at_utc", "archived_at_utc", "replay_start_utc", "replay_end_utc", "latest_executable_source_time_utc", "evaluated_at_utc", "state_version",
         )}
         result.update({"account_id": str(account["account_id"]), "source": account["source_name"],
             "quantity": position["quantity"], "position_version": position["position_version"],
@@ -264,6 +271,71 @@ class PaperStore:
             "last_processed_observation_id": str(account["last_processed_observation_id"]) if account["last_processed_observation_id"] is not None else None,
             "pending_order": self._order(pending), "pending_order_count": int(pending is not None),
             "simulated": True, "label": SIMULATED_LABEL, "fill_rule": FILL_RULE})
+        result["supersedes_account_id"] = str(account["supersedes_account_id"]) if account["supersedes_account_id"] is not None else None
+        result["valuation"] = self._current_valuation(db, account, position, state)
+        return result
+
+    @staticmethod
+    def _valuation_interval(db, account_id):
+        order = db.execute("SELECT basis_context_json,basis_context_hash FROM paper_orders WHERE account_id=? ORDER BY order_id DESC LIMIT 1", (account_id,)).fetchone()
+        if order is not None:
+            basis = json.loads(order["basis_context_json"])
+            interval = basis.get("interval")
+            if _hash(basis) != order["basis_context_hash"] or not isinstance(interval, str) or interval not in INTERVALS:
+                raise PaperUnavailable()
+            return interval
+        row = db.execute("SELECT interval FROM paper_pnl_snapshots WHERE account_id=? AND event_type='completed_candle' ORDER BY snapshot_id DESC LIMIT 1", (account_id,)).fetchone()
+        return row["interval"] if row is not None else "1m"
+
+    def valuation_interval(self, account_id):
+        with self._connection() as db:
+            identity = _opaque(account_id)
+            self._rows(db, identity)
+            return self._valuation_interval(db, identity)
+
+    @staticmethod
+    def _latest_mark(db, account_id):
+        return db.execute("""SELECT * FROM paper_pnl_snapshots WHERE account_id=?
+            ORDER BY valuation_time_utc DESC,snapshot_id DESC LIMIT 1""", (account_id,)).fetchone()
+
+    def _current_valuation(self, db, account, position, state):
+        mark = self._latest_mark(db, account["account_id"])
+        available = state.quantity == 0 or mark is not None
+        result = {"available": available, "simulated": True, "label": PNL_LABEL,
+            "interval": mark["interval"] if mark is not None else None,
+            "valuation_interval": self._valuation_interval(db, account["account_id"]),
+            "valuation_source": mark["valuation_source"] if mark is not None else None,
+            "valuation_time_utc": mark["valuation_time_utc"] if mark is not None else None,
+            "valuation_price_dec": mark["valuation_price_dec"] if mark is not None else None,
+            "valuation_price_display": money_text(parse_decimal(mark["valuation_price_dec"])) if mark is not None else None,
+            "market_value_dec": None, "equity_dec": None, "unrealized_pnl": None, "total_pnl": None,
+            "market_value_display": None, "equity_display": None, "unrealized_pnl_display": None, "total_pnl_display": None}
+        if not available:
+            return result
+        if state.quantity == 0:
+            market_value, equity, unrealized, total = 0, state.cash, 0, state.realized_pnl
+        else:
+            computed = valuation(state, parse_decimal(mark["valuation_price_dec"]))
+            market_value, equity, unrealized, total = computed.market_value, computed.equity, computed.unrealized_pnl, computed.total_pnl
+        result.update({"market_value_dec": decimal_text(market_value), "equity_dec": decimal_text(equity),
+            "unrealized_pnl": _pair(unrealized), "total_pnl": _pair(total),
+            "market_value_display": money_text(market_value), "equity_display": money_text(equity),
+            "unrealized_pnl_display": money_text(unrealized), "total_pnl_display": money_text(total)})
+        return result
+
+    @staticmethod
+    def _pnl(row, account):
+        result = dict(row)
+        for field in ("snapshot_id", "account_id", "fill_id", "observed_prefix_id"):
+            result[field] = str(result[field]) if result[field] is not None else None
+        for field in ("average_cost", "realized_pnl", "unrealized_pnl", "total_pnl"):
+            value = fraction_value(result.pop(field + "_num"), result.pop(field + "_den"))
+            result[field] = _pair(value)
+            result[field + "_display"] = money_text(value) if value is not None else None
+        for field in ("valuation_price", "cash", "market_value", "equity"):
+            result[field + "_display"] = money_text(parse_decimal(result[field + "_dec"]))
+        result.update({"simulated": True, "label": PNL_LABEL, "source": account["source_name"],
+            "data_mode": account["data_mode"], "context_id": account["context_id"]})
         return result
 
     @staticmethod
@@ -293,6 +365,8 @@ class PaperStore:
     def basis(self, account_id, snapshot):
         with self._connection() as db:
             account, position = self._rows(db, _opaque(account_id))
+            if account["state"] != "active":
+                raise PaperConflict("account_archived")
             value = self._basis(account, position, snapshot)
             return {"basis_context": value, "basis_context_hash": _hash(value), "evaluation_time": value["evaluation_time"]}
 
@@ -425,6 +499,79 @@ class PaperStore:
     def fills(self, account_id, *, limit=100, cursor=None):
         return self._history("paper_fills", account_id, limit, cursor)
 
+    def pnl(self, account_id, *, limit=100, cursor=None):
+        limit, after = self._page(limit, cursor)
+        identity = _opaque(account_id)
+        with self._connection() as db:
+            account, _ = self._rows(db, identity)
+            rows = db.execute("SELECT * FROM paper_pnl_snapshots WHERE account_id=? AND snapshot_id>? ORDER BY snapshot_id LIMIT ?",
+                (identity, after, limit + 1)).fetchall()
+            items = [self._pnl(row, account) for row in rows[:limit]]
+            return {"items": items, "next_cursor": items[-1]["snapshot_id"] if len(rows) > limit else None}
+
+    @staticmethod
+    def _reset_payload(payload):
+        if not isinstance(payload, Mapping):
+            raise PaperValidation()
+        if payload.get("confirm") != "archive_and_create":
+            raise PaperValidation("confirmation_required")
+        required = {"request_id", "confirm", "name", "expected_state_version"}
+        if not required <= payload.keys() or not set(payload) <= required | {"initial_cash"}:
+            raise PaperValidation()
+        value = dict(payload)
+        value["request_id"], value["name"] = _identity(value["request_id"]), _name(value["name"])
+        expected = value["expected_state_version"]
+        if type(expected) is not int or not 0 <= expected <= MAX_VERSION:
+            raise PaperValidation("invalid_state_version")
+        if type(value.get("initial_cash", "1000")) not in (str, int):
+            raise PaperValidation("invalid_initial_cash")
+        try:
+            value["initial_cash"] = decimal_text(initial_state(value.get("initial_cash", "1000")).cash)
+        except PaperMathError as error:
+            raise PaperValidation(error.code) from None
+        return value
+
+    def reset(self, account_id, payload, snapshot=None):
+        identity = _opaque(account_id)
+        value = self._reset_payload(payload)
+        request_hash = _hash({"kind": "paper_account_reset", "old_account_id": str(identity), "request": value})
+        with self._transaction("reset") as db:
+            account, _ = self._rows(db, identity)
+            existing = db.execute("SELECT * FROM paper_accounts WHERE creation_request_id=?", (value["request_id"],)).fetchone()
+            if existing is not None:
+                if existing["creation_request_hash"] != request_hash or existing["supersedes_account_id"] != identity:
+                    raise PaperConflict("request_conflict")
+                return {"old_account_id": str(identity), "account": self._account(db, *self._rows(db, existing["account_id"]))}
+            if db.execute("SELECT 1 FROM paper_orders WHERE account_id=? AND request_id=?", (identity, value["request_id"])).fetchone():
+                raise PaperConflict("request_conflict")
+            if account["state"] != "active":
+                raise PaperConflict("account_archived")
+            if account["state_version"] != value["expected_state_version"]:
+                raise PaperConflict("stale_state_version")
+            snapshot = self._scope(account, snapshot)
+            count = db.execute("SELECT count(*) FROM paper_accounts WHERE source_name=? AND data_mode=?",
+                (account["source_name"], account["data_mode"])).fetchone()[0]
+            if count >= MAX_ACCOUNTS_PER_SOURCE_MODE:
+                raise PaperConflict("account_limit")
+            stamp, version = _utc(snapshot.evaluated_at), _next_version(account["state_version"])
+            db.execute("UPDATE paper_orders SET status='cancelled',rejection_code='account_reset',resolved_at_utc=? WHERE account_id=? AND status='pending'", (stamp, identity))
+            db.execute("UPDATE paper_accounts SET state='archived',archived_at_utc=?,evaluated_at_utc=?,state_version=? WHERE account_id=?", (stamp, stamp, version, identity))
+            fresh = initial_state(value["initial_cash"])
+            new_id = _insert(db, "paper_accounts", {
+                "creation_request_id": value["request_id"], "creation_request_hash": request_hash, "name": value["name"],
+                "currency": "USD", "state": "active", "supersedes_account_id": identity,
+                "created_at_utc": stamp, "archived_at_utc": None, "source_name": account["source_name"], "symbol": "AAPL",
+                "data_mode": account["data_mode"], "context_id": uuid4().hex,
+                "replay_start_utc": account["replay_start_utc"], "replay_end_utc": account["replay_end_utc"],
+                "initial_cash_dec": decimal_text(fresh.cash), "cash_dec": decimal_text(fresh.cash),
+                **rational_fields("realized_pnl", fresh.realized_pnl), "last_processed_observation_id": snapshot.observation_id,
+                "latest_executable_source_time_utc": _utc(snapshot.source_watermark) if snapshot.source_watermark else None,
+                "evaluated_at_utc": stamp, "state_version": 0,
+            })
+            _insert(db, "paper_positions", {"account_id": new_id, "position_version": 0, "symbol": "AAPL", "quantity": 0,
+                **rational_fields("average_cost", None), "last_fill_id": None})
+            return {"old_account_id": str(identity), "account": self._account(db, *self._rows(db, new_id))}
+
     def by_request(self, account_id, request_id):
         identity, request_id = _opaque(account_id), _identity(request_id)
         with self._connection() as db:
@@ -488,6 +635,8 @@ class PaperStore:
         if value["action"] in {"hold", "wait"}:
             with self._connection() as db:
                 account, position = self._rows(db, identity)
+                if account["state"] != "active":
+                    raise PaperConflict("account_archived")
                 if value["context_id"] != account["context_id"]:
                     raise PaperConflict("context_unavailable")
                 if "request_id" in value:
@@ -503,7 +652,9 @@ class PaperStore:
                 if existing["request_hash"] != request_hash:
                     raise PaperConflict("request_conflict")
                 return self._outcome(db, identity, existing)
-            if account["state"] != "active" or value["context_id"] != account["context_id"]:
+            if account["state"] != "active":
+                raise PaperConflict("account_archived")
+            if value["context_id"] != account["context_id"]:
                 raise PaperConflict("context_unavailable")
             snapshot = self._scope(account, snapshot)
             if (account["last_processed_observation_id"] is not None
@@ -562,6 +713,90 @@ class PaperStore:
                 (state_version, snapshot.observation_id, captured_watermark, stamp, identity))
             order = db.execute("SELECT * FROM paper_orders WHERE order_id=?", (order_id,)).fetchone()
             return self._outcome(db, identity, order)
+
+    def process_completed_candle(self, account_id, context_id, candle, metadata, *, snapshot):
+        """Value one trusted latest completed candle without creating an order/fill."""
+        identity, context_id = _opaque(account_id), _identity(context_id)
+        snapshot = _snapshot(snapshot)
+        try:
+            fingerprint = candle_fingerprint([candle], [metadata])
+            prices = {key: parse_decimal(candle[key]) for key in ("open", "high", "low", "close")}
+            if (any(price <= 0 for price in prices.values()) or prices["low"] > min(prices.values())
+                    or prices["high"] < max(prices.values())):
+                raise ValueError
+            minutes = metadata["expected_minutes"]
+            if not 1 <= minutes <= {"1m": 1, "5m": 5, "15m": 15, "1h": 60, "1d": 1440}[snapshot.interval]:
+                raise ValueError
+            candle_time = _time(candle["timestamp"])
+            completed_at = candle_time + timedelta(minutes=minutes)
+        except PaperMathError as error:
+            if error.code == "numeric_limit":
+                raise PaperConflict("numeric_limit") from None
+            raise PaperValidation("invalid_candle") from None
+        except (ValueError, TypeError, KeyError, OverflowError):
+            raise PaperValidation("invalid_candle") from None
+        if snapshot.evidence.get("completed_candle_fingerprint") != fingerprint:
+            raise PaperConflict("stale_evidence")
+        if metadata["is_complete"] and completed_at > _time(snapshot.evaluated_at):
+            raise PaperConflict("stale_evidence")
+        with self._transaction("valuation") as db:
+            account, position = self._rows(db, identity)
+            self._scope(account, snapshot)
+            if account["context_id"] != context_id:
+                raise PaperConflict("context_unavailable")
+            if account["state"] != "active" or not position["quantity"] or not metadata["is_complete"]:
+                return self._account(db, account, position)
+            if snapshot.interval != self._valuation_interval(db, identity):
+                raise PaperConflict("stale_evidence")
+            prefix = snapshot.observation_id
+            if prefix is None or prefix != account["last_processed_observation_id"]:
+                raise PaperConflict("context_unavailable")
+            revealed = db.execute("SELECT source_name,ticker,receipt_time_utc FROM observations WHERE observation_id=?", (prefix,)).fetchone()
+            if revealed is None or revealed["source_name"] != account["source_name"] or revealed["ticker"] != "AAPL":
+                raise PaperConflict("context_unavailable")
+            if account["data_mode"] == "replay":
+                if not account["replay_start_utc"] <= revealed["receipt_time_utc"] < account["replay_end_utc"]:
+                    raise PaperConflict("context_unavailable")
+                basis = db.execute("SELECT basis_context_json FROM paper_orders WHERE account_id=? ORDER BY order_id DESC LIMIT 1", (identity,)).fetchone()
+                if basis is None or json.loads(basis["basis_context_json"]).get("generation") != snapshot.generation:
+                    raise PaperConflict("context_unavailable")
+            latest_fill = db.execute("SELECT observation_id FROM paper_fills WHERE fill_id=? AND account_id=?", (position["last_fill_id"], identity)).fetchone()
+            if latest_fill is not None and latest_fill["observation_id"] > prefix:
+                raise PaperConflict("context_unavailable")
+            prior_candle = db.execute("""SELECT * FROM paper_pnl_snapshots WHERE account_id=? AND event_type='completed_candle'
+                AND interval=? AND candle_timestamp_utc=? ORDER BY snapshot_id DESC LIMIT 1""",
+                (identity, snapshot.interval, _utc(candle_time))).fetchone()
+            if prior_candle is not None:
+                if prior_candle["candle_fingerprint"] == fingerprint:
+                    return self._account(db, account, position)
+                if prior_candle["observed_prefix_id"] is not None and prefix <= prior_candle["observed_prefix_id"]:
+                    raise PaperConflict("stale_evidence")
+            event_key = _hash({"account_id": str(identity), "context_id": context_id, "source": account["source_name"],
+                "data_mode": account["data_mode"], "symbol": "AAPL", "interval": snapshot.interval,
+                "candle_timestamp": _utc(candle_time), "candle_fingerprint": fingerprint, "observed_prefix_id": str(prefix)})
+            if db.execute("SELECT 1 FROM paper_pnl_snapshots WHERE account_id=? AND event_key=?", (identity, event_key)).fetchone():
+                return self._account(db, account, position)
+            latest = self._latest_mark(db, identity)
+            if latest is not None and _utc(completed_at) < latest["valuation_time_utc"]:
+                return self._account(db, account, position)
+            current = self._state(account, position)
+            try:
+                computed = valuation(current, prices["close"])
+            except PaperMathError as error:
+                raise PaperConflict(error.code) from None
+            version = _next_version(account["state_version"])
+            _insert(db, "paper_pnl_snapshots", {
+                "account_id": identity, "symbol": "AAPL", "event_key": event_key, "event_type": "completed_candle", "fill_id": None,
+                "observed_prefix_id": prefix, "evaluation_time_utc": _utc(snapshot.evaluated_at), "valuation_source": account["source_name"],
+                "valuation_time_utc": _utc(completed_at), "interval": snapshot.interval, "candle_timestamp_utc": _utc(candle_time),
+                "candle_is_complete": 1, "candle_fingerprint": fingerprint, "valuation_price_dec": decimal_text(computed.price),
+                "cash_dec": decimal_text(current.cash), "position_quantity": current.quantity, **rational_fields("average_cost", current.average_cost),
+                "position_version": position["position_version"], "market_value_dec": decimal_text(computed.market_value),
+                "equity_dec": decimal_text(computed.equity), **rational_fields("realized_pnl", current.realized_pnl),
+                **rational_fields("unrealized_pnl", computed.unrealized_pnl), **rational_fields("total_pnl", computed.total_pnl),
+            })
+            db.execute("UPDATE paper_accounts SET evaluated_at_utc=?,state_version=? WHERE account_id=?", (_utc(snapshot.evaluated_at), version, identity))
+            return self._account(db, *self._rows(db, identity))
 
     def process_observation(self, account_id, context_id, observation: StoredObservation, *, snapshot: StreamSnapshot, evaluated_at=None):
         """Apply exactly one backend-revealed row; never select a future prefix."""

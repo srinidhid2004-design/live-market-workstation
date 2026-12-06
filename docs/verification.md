@@ -1284,3 +1284,137 @@ This continuation records the student's successful normal-PowerShell evidence an
 Repeated checks passed: **111 candidate text files**, **36 Markdown files/148 local links and anchors**, **42 Python/20 JavaScript syntax checks**, **43 protected plus 49 unrelated baseline hashes**, all **27 prior prompt-tree files/22 foundation blobs**, and PNG CRC/metadata checks. The protected original was inspected only through read-only/query_only SQLite: schema 1, 226 rows/distinct fingerprints/max ID, integrity `ok`, zero FK violations/sidecars, and unchanged `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8`. The existing 60-object v2 signature was checked in disposable memory only; no writable runtime was accessed. All 40 Python pins/133 applicable npm entries/eight direct pins match their locks. `pip check` found no broken requirements; ESLint passed with zero warnings; the **30-module build passed in 1.79 seconds**, retaining `index-DR_fuir8.js`. `git diff --check`, exact 25-file scope, empty-index, and native zero-listener checks passed. The production audit was not rerun; the prior zero-vulnerability result and later managed registry-DNS limitation remain accurately distinguished.
 
 The separate self-contained normal-PowerShell publication script is prepared for review, not executed. It requires the starting feature SHA and unchanged local/tracking/actual remote main, pins the exact 25 reviewed files and screenshot, verifies read-only recording/staged schema/evidence/safety, checks committed contents against reviewed staged blobs, and allows only the feature push with no tags. It then requires matching local/tracking/actual remote feature SHAs, unchanged main, and a clean worktree/index. Its reviewed SHA-256 is supplied with the review handoff; no staging, commit, push, merge, or Git metadata write occurs in this turn.
+
+## Prompt 09I - simulated P&L history and safe reset
+
+The complete newest `Pasted text(9).txt` was read (348 lines). Its 14,517-byte verbatim original is kept in ignored local storage, SHA-256 `8908e02f31c68dfc7fa9345d4bbfcad280be2aac28648bcfb65ab4841536e584`. The student explicitly approved replacing its single private absolute project path in the [public prompt record](../prompts/09i-part-4-2-pnl-history.md) with a repository-root reference; every other byte of content is preserved. The public copy is 14,504 bytes, SHA-256 `07b829b440d02ba3d443f624a06364a0f04d5ff39e6643ed7091901d4ae20d25`. All earlier prompts and instructor CSVs remain unchanged.
+
+### Repository and preservation gate
+
+Preflight passed before edits: `feature/assignment-4-part-2`; HEAD/tracking/actual GitHub feature `bae93121f91a0d672237b15bbc767f38cad7bad0` (`Add atomic simulated order execution`); local/tracking/actual main `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f`; clean worktree/index; no Git operation; expected origin; no port 8000/5173 listeners. Actual remote refs were inspected read-only. The original recording opened only read-only/immutable/query_only: schema 1, 226 rows/distinct fingerprints/max ID, integrity `ok`, FK violations 0, sidecars 0, unchanged SHA-256 `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8`.
+
+The existing Python environment was suitable. All 40 Python pins, 133 applicable npm entries, and eight direct frontend pins matched their locks; no environment/package was installed or changed. A preservation baseline pins all 116 tracked paths plus the original recording, with 45 protected files including all 28 prior prompt-tree files, five earlier evidence PNGs, schema/migrations, plan, disclosure, report, CSVs, and dependencies. The existing 60-object v2 signature remains `fe360a96f0e920d622aab043e978f054968a9dc134c3675021180bea9c10e4b0`.
+
+### P&L and reset contract
+
+The existing exact service/schema handles immutable fill/completed-candle snapshots, current valuation projections, and archive-and-create reset. No schema change, parallel ledger, dependency, provider, or WebSocket protocol is introduced. The two new operations are bounded `GET /api/paper/accounts/{account_id}/pnl` (cursor/limit 1-100) and explicit `POST /api/paper/accounts/{account_id}/reset`, bringing the exact inventory to 17 HTTP operations and the same two market/replay WebSockets. The [design](design-pipeline.md#prompt-09i-simulated-pl-history-and-safe-reset) records the event identities, interval policy, mark provenance, prefix authority, and safe error contract.
+
+Completed marks use only the latest completed candle from the coordinator-owned revealed prefix and existing candle/aggregation functions. Forming and flat/archived contexts create no routine rows. The mark timestamp is its exchange-aligned interval end. The durable valuation interval follows the latest persisted validated order basis, independently of chart-only GET changes. Fingerprints cover one candle and its completion/coverage metadata, so an older correction cannot contaminate the latest mark's identity. Unchanged latest content is a no-op despite later clocks or unrelated prefixes. An actual A-to-B-to-A content transition uses its advancing trusted reveal identity, preserving all three correction events. Global latest account/context pricing time never regresses; current financial totals are recomputed from current holdings/cost/cash, rather than copying an older position's totals. Immutable fill prices/times and prior rows remain intact.
+
+Reset resolves its durable old-account-bound request receipt before stale-version/context checks. One transaction archives the old account, consumes one state version, cancels a pending order with `account_reset`, and creates a new flat active account/context linked by `supersedes_account_id`, with state/position versions zero. It creates no close fill, P&L row, or deletion. All old balances, orders, fills, snapshots, and observations remain available. A new stale/conflicting/archived request fails safely; identical retry returns the same successor after restart. SQL and owned replay-attachment reconciliation must finish together before HTTP cancellation is propagated. The client freezes the original UUID/body and reviewed state version, looks up ambiguous results before an explicit identical retry, validates the returned successor's identity/name/cash/context, and never lets historical acknowledgements overwrite a newer selection.
+
+### Independent deterministic reference
+
+The writable fixture uses a generated v1 source, a verified byte-for-byte disposable copy, and explicit migration of that copy only. The source stays unchanged. The browser injects queued observations through the normal recorder/service path and advances a trusted test clock across real candle-completion boundaries. A read-only SQLite oracle uses raw stored facts and independent exact arithmetic, with no production accounting-function call.
+
+| Event | Cash | Shares | Average cost | Market value | Realized | Unrealized | Equity | Total | Position / state version |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Buy 4 at 100 | 600 | 4 | 100 | 400 | 0 | 0 | 1000 | 0 | 1 / 2 |
+| Completed mark 110 | 600 | 4 | 100 | 440 | 0 | 40 | 1040 | 40 | 1 / 3 |
+| Sell 1 at 110 | 710 | 3 | 100 | 330 | 10 | 30 | 1040 | 40 | 2 / 5 |
+| Completed mark 95 | 710 | 3 | 100 | 285 | 10 | -15 | 995 | -5 | 2 / 6 |
+| Close stored 3 at 105 | 1025 | 0 | Unavailable | 0 | 25 | 0 | 1025 | 25 | 3 / 8 |
+
+The independent calculations are `1000-4*100=600`, `4*(110-100)=40`, `600+110=710` with realized `110-100=10`, then `3*(95-100)=-15`, equity `710+3*95=995`, and total `10-15=-5`. Closing adds `3*105=315` to cash and `3*(105-100)=15` to realized, giving cash/equity 1025 and realized/total 25. The completed browser run, read-only SQLite oracle, and Vue matched every row above: exactly three fills and five snapshots, with no initial row and no order for a mark. Reset archived old state 8 to 9, retained its five rows/three fills, and created a new $1,000 flat account with versions zero and empty history. A separate average-cost regression buys two at 100 and two at 120: cost `440/4=110`; selling one at 130 realizes 20 and leaves three at average 110.
+
+### Preliminary verification and corrections
+
+The first focused frontend run passed 25/26: a fresh account-list response restored action authority before the current account GET arrived. Keeping authority null until that fresh projection fixed it. All 26 focused account cases and all 74 frontend cases subsequently passed, including all 15 prior account cases and 11 new cases for P&L, reset, lookup, and retirement. Review added canonical name/cash checks to reset-result lookup. The final 74-case run passed in 444.6539 ms, with zero-warning ESLint and a 30-module build in 1.20 seconds (`index-C0F3ukpp.js`).
+
+The first service focus passed 51/52: the restored-A fixture reused identical provider content and was correctly suppressed by the existing recorder. Supplying distinct verified revision evidence corrected the fixture; observation identity policy was unchanged. The next 52 cases passed in 10.805 seconds. Review added a further replay-reset prefix case before the final service run.
+
+The initial integration focus passed 21 tests (seven new and fourteen existing inventory/indicator cases) in 25.904 seconds. Expanded cancellation cases then exposed a real replay-context gap: a committed reset/create could lose its attachment before a cancelled HTTP handler finished. Runs reported 7/8 and 17/19, with cancellation tests failing; these are not complete passes. Starlette's AnyIO level cancellation could interrupt a plain asyncio drain. Shielding both the owned SQL/reconciliation operation and its cancellation drain with the already-installed AnyIO 4.16.0 fixed it, while preserving cancellation propagation and rollback. The two focused real HTTP-cancellation cases passed in 2.318 seconds; all 19 integration/paper API cases then passed in 22.091 seconds. No dependency or lock changed.
+
+### Completed automated checks
+
+| Check | Observed result |
+| --- | --- |
+| Service/math focus | 52 passed in 10.805 seconds before the final extra replay-reset case; final 16 new service cases passed in 3.321 seconds. |
+| Integration/API focus | 19 passed in 22.091 seconds: nine new P&L/reset integration cases and ten prior paper API regressions. The earlier 21-case inventory/indicator focus also passed. |
+| Complete backend, `backend/.venv/Scripts/python.exe -B frontend/.cache/run-backend-tests.py --timeout 300` | **224 passed in 96.687 seconds**, including all 199 prior cases and 25 new cases. The existing bounded Windows-compatible host runner was used. |
+| All frontend checks | **74 passed**, including 26 account cases and every prior cleanup/SMA/configuration case; repeated after the final copy clarification in 221.1398 ms. |
+| `pip check` | No broken requirements found. |
+| ESLint | Passed with zero warnings. |
+| Production build | 30 modules; final post-copy build passed in 1.00 second, `index-C4cF-fZC.js`. The earlier pre-copy build passed in 1.13 seconds. |
+| Complete Playwright suite | **11 passed in 1.6 minutes**, exit 0; the new P&L/reset test passed in **11.2 seconds**. Actual Vite, owned Uvicorn children, and installed Chrome were used. |
+
+### Browser history and final acceptance
+
+An actual bounded Node loopback HTTP probe passed and its owned ephemeral listener closed. Prior checkpoint loopback restrictions were not assumed. An early offline fixture-inspection tool call stalled for 1,411 seconds and was interrupted; it supplies no passing evidence and left no owned service or directory. The first focused browser attempt exposed fixture setup ordering: the guarded seed path was checked before the new disposable file existed. Creating that exclusive fixture file before copying/initializing the owned test database corrected only the new fixture. The next focus stopped at the unchanged ten-second readiness deadline, receiving `ECONNREFUSED` despite Uvicorn startup output; no UI assertion ran. A separately bounded direct startup diagnostic reached listening at 10.752 seconds and exact healthy HTTP 200 at 10.851 seconds, then stopped its owned child and closed the port. This was startup latency, rather than evidence of loopback denial; no readiness timeout was increased.
+
+A supplemental actual-Chrome/production-ASGI run exercised the unchanged new browser body successfully in 28.209 seconds, including restart and SQL comparison. It did not establish Vite proxy/launcher acceptance. The final complete local-stack command then passed all eleven tests and superseded the preliminary readiness and pending-browser status:
+
+```powershell
+npm.cmd --prefix .\frontend run test:connection -- --global-timeout=180000
+```
+
+The complete suite retains the 180-second global bound, 45-second individual default, and scoped 75-second two-run replay bound. All ten prior browser test bodies, shared launch/cleanup helpers, Playwright configuration, and Vite setup are unchanged. Health/outage/recovery, recorded-feed updates, SMA and saved-range indicators, retired HTTP/WebSocket results, simulated execution, and both replay runs passed. The existing replay test independently matched close 105/volume 0 and retained six rows and SHA-256 `824796bdb1735671dc73e27214e514829bc5500ab68627db2a250dc79778382a`.
+
+The new P&L flow verified every five-row reference above. Fill IDs 1/2/3 correspond to snapshots 1/3/5 and observations 2/4/6; completed-candle snapshots are 2/4. The successive revealed prefixes are 2/3/4/5/6. Fill state versions are 2/5/8; marks consume state versions 3/6 and do not change position version. Valuation source is `constructed_pnl_test`. Original source/receipt times and mark times are retained:
+
+| Observation ID | Source UTC | Receipt UTC | Role |
+| --- | --- | --- | --- |
+| 1 | `2026-11-09T14:30:00.000000Z` | `2026-11-09T14:30:01.000000Z` | Initial seed, no account snapshot |
+| 2 | `2026-11-09T14:30:10.000000Z` | `2026-11-09T14:30:11.000000Z` | Buy fill at 100 |
+| 3 | `2026-11-09T14:30:50.000000Z` | `2026-11-09T14:30:51.000000Z` | Forming 110, marked only at `14:31:00Z` completion |
+| 4 | `2026-11-09T14:31:10.000000Z` | `2026-11-09T14:31:11.000000Z` | Sell fill at 110 |
+| 5 | `2026-11-09T14:31:50.000000Z` | `2026-11-09T14:31:51.000000Z` | Forming 95, marked only at `14:32:00Z` completion |
+| 6 | `2026-11-09T14:32:10.000000Z` | `2026-11-09T14:32:11.000000Z` | Fixed-quantity close fill at 105 |
+
+Reset request `b9d1837b-e572-4e13-a690-9a2fcfbb237a` archived account 1 at state version 9, position version 3, cash/equity 1025, and realized/total 25. Active successor 2 links to account 1, with cash/equity 1000, zero shares/realized/unrealized/total, unavailable average cost, versions zero, and no orders/fills/snapshots. Reset added no close fill or valuation. An actual owned-backend restart preserved all three old orders/fills and five snapshots, both accounts, and their reset link. Original action/reset identical retries, original request lookup, conflicting payload rejection, archived new-action rejection, bounded history, and stale UI retirement passed without duplicate mutation.
+
+| Constructed database preservation | Before / after result |
+| --- | --- |
+| Generated immutable v1 source SHA-256 | `85a1634f316a126e0f31a208e51bc2880d23a405e5752f2d3eb4219a90d0c287`, unchanged |
+| Six target observation rows, canonical digest | `9a9a736405b6f852eef5a7e9e26e6619d0da855d4a0c0122a0ff580cbd6f9eb2`, unchanged through reset/restart |
+| Writable target | Verified byte-for-byte source copy, explicitly migrated to existing v2; only intended account/P&L state changed. No whole-file unchanged-hash claim is made for this writable copy. |
+
+The new flow made **110 browser HTTP requests**, **19 separate local test API requests**, seven deterministic fixture advances, and two local market-WebSocket subscriptions across two owned backend processes. Browser application errors and external requests were **zero**; both Python processes reported **zero external attempts**. Yahoo/provider, broker, and model requests were zero. Read-only GitHub ref inspection is separate from application traffic. Expected intentional-outage `ECONNREFUSED`, WebSocket-teardown `ECONNRESET`, Node VM/NO_COLOR notices, asyncio slow-task diagnostics, and Git line-ending notices were non-failing. The prior zero-vulnerability production audit remains historical evidence with unchanged locks; no fresh audit pass is claimed, and the previously recorded registry-DNS limitation remains accurate.
+
+Final review clarified one display-only explanation from "latest accepted order" to "most recent recorded order": persisted safely rejected/cancelled orders also carry the validated interval basis. The query, accounting, event policy, and browser assertions are unchanged. All 74 frontend checks, zero-warning ESLint, syntax, and build passed again after this copy correction. The complete eleven-test result and screenshot precede that wording-only change; their all-filled reference is unaffected. No additional provider connection or unnecessary full-suite retry was made.
+
+The [public-safe screenshot](evidence/09i-constructed-pnl.png) is the unmodified image from this final complete run, SHA-256 `69620cbe6faf247293e38f96c4bb55cbc2c248ee2199ac1f6a1825e3c666112a`. Visual inspection confirmed simulated labels, all five rows, exact current totals, valuation source/times, the archived account, and the successor link. It contains no private path. This primary image replaces the earlier supplemental image; the five prior evidence images remain byte-identical.
+
+### Final preservation and review boundary
+
+The final audit passed across **122 candidate files/116 text files**, **37 Markdown files/160 local links and anchors**, **45 Python/21 JavaScript syntax checks**, **45 protected hashes plus 59 other unchanged baseline paths**, all **28 prior prompt-tree hashes**, and all **22 foundation prompt/data Git blobs**. All six PNGs passed chunk CRC/metadata checks; the primary screenshot hash and 14 frozen source/test/public-prompt hashes were enforced. Credential, private-path, text-control, runtime-database/sidecar, generated-output, dependency-directory, ignored-file, empty-index, exact-scope, and `git diff --check` checks passed. All 40 Python pins, 133 applicable npm entries, and eight direct frontend pins still match their locks. Actual GitHub feature/main refs were separately rechecked read-only and match local/tracking refs.
+
+The exact 19-file review scope is:
+
+```text
+README.md
+backend/app/main.py
+backend/app/market_feed.py
+backend/app/paper_accounts.py
+backend/app/paper_routes.py
+backend/app/paper_streams.py
+backend/tests/pnl_fixture.py
+backend/tests/test_indicator_routes.py
+backend/tests/test_pnl_accounts.py
+backend/tests/test_pnl_routes.py
+docs/design-pipeline.md
+docs/evidence/09i-constructed-pnl.png
+docs/verification.md
+frontend/checks/paper-account-view.test.js
+frontend/src/components/PaperAccount.vue
+frontend/src/paperAccountView.js
+frontend/tests/pnl-history.spec.js
+handoffs/current.md
+prompts/09i-part-4-2-pnl-history.md
+```
+
+All logged owned browser-suite backend/worker processes exited, the new P&L disposable directories were removed, and final native checks found no listeners on 8000 or 5173. One ignored replay fixture predating this checkpoint was left untouched; no unrelated process or data was terminated/deleted. The protected original recording retains schema 1, 226 rows, integrity `ok`, zero FK violations/sidecars, and its exact original hash above. The v2 schema signature was checked in memory only; no runtime migration storage was opened. Unrelated source/tests, schema, dependencies, earlier prompts/CSVs/evidence/report, and account ledgers outside the intended disposable fixtures are preserved.
+
+No provider call, Git write, runtime migration, or main modification occurred. Feature HEAD/tracking/actual remote remain `bae93121f91a0d672237b15bbc767f38cad7bad0`; main's three refs remain `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f`. The index is empty. No normal-PowerShell rerun is pending for this checkpoint. All new evidence is constructed/simulated; it does not establish new live Yahoo receipt, financial advice, or future profitability. Historical retrieval, backtesting, CI, runtime migration, model/agent work, final report/video, and Canvas remain outside scope. Stop for review before publication; suggested subject: `Add simulated P&L history and safe reset`.
+
+### Prompt 09I publication review
+
+The student confirmed the observed 224-backend/74-frontend/11-browser results and exact five-row/reset evidence above. This continuation reviews README, design, verification, and handoff wording without adding behavior. README/design need no further correction. Only this record and the handoff receive publication-review notes; application/tests, the reviewed PNG, dependencies, schema, prompts, and observations remain unchanged. The browser suite and backend suite are not rerun; no provider connection or runtime migration occurs.
+
+Repeated non-browser checks passed: 37 Markdown files/160 local links and anchors, 116 candidate text safety scans, 45 Python/21 JavaScript syntax checks, 45 protected plus 59 unrelated hashes, 28 prior prompt-tree hashes/22 foundation prompt/data blobs, the approved public prompt substitution, all six PNG CRC/metadata checks, and exact 19-file scope. Read-only/query_only original SQLite still reports schema 1, 226 rows, integrity `ok`, zero FK violations/sidecars, and the unchanged protected hash. The existing 60-object v2 signature is checked in disposable memory only. All 40 Python pins/133 applicable npm entries/eight direct frontend pins match unchanged locks. `pip check` found no broken requirements; ESLint passed with zero warnings; the 30-module production build passed in 1.01 seconds, retaining `index-C4cF-fZC.js`. `git diff --check`, empty-index, unchanged local/tracking/actual remote refs, and zero-listener checks passed. Prior zero-vulnerability audit evidence and the later managed DNS limitation remain distinguished; no new audit result is claimed.
+
+A self-contained feature-only publication script is prepared separately in ignored `frontend/.cache/publish-09i.ps1`. It pins the reviewed 19 raw-file hashes and Git blob identities, protected/unrelated files, the screenshot, and original recording. It requires the approved origin and exact local/tracking/actual remote refs, validates working/staged/committed contents and safety, checks the recording before staging/commit/push and after push, and permits only the resulting commit to the feature ref with no force or tag following. It neither switches nor modifies/pushes main. The script is for review and is not executed. Its final SHA-256 and Windows PowerShell 5.1 parsing/simulated-failure validation are reported with the review handoff, avoiding a circular document/script hash. No staging, commit, push, merge, or Git metadata write occurs in this continuation.
+
+Publication-script validation passed with actual **Windows PowerShell 5.1.26100.10068**, zero parser errors, **54 fake-only orchestration scenarios**, **three isolated native-helper groups**, and **51 Python verifier cases**. Scenarios cover ref/origin/scope/hash/evidence drift, recording rejection at all four gates, staging/commit/push failures, staged/committed content and safety, and final clean/synchronized state. The native groups exercise nine argument edge cases, UTF-8/80,000-byte stdin, empty stdout, nonzero exit, and bounded termination/closure of only a harmless owned child. Extracted real Python scanners/preservation functions are exercised separately from mocked control-flow failures, and the extracted read-only candidate audit passes against this checkout. The actual publication orchestration is never executed; simulations replace external boundaries and refuse unexpected operations.
+
+Preliminary script review found two Windows compatibility issues before publication: .NET Framework lacks `ProcessStartInfo.StandardInputEncoding`, and PowerShell function calls require a quoted literal `'--'` to preserve the Git argument separator. The ignored script now writes UTF-8 through the owned stdin byte stream and preserves the literal separator. Full main refs avoid tag/branch ambiguity. These changes affect only the publication helper, not application/test behavior. The host restricted launching the validation harness with `-File`; its same code was validated through inline `-Command` without changing execution policy. No dependency, machine setting, provider connection, or Git write was needed. Final file/blob pins and the validation results are rechecked after the documentation freeze; the reviewed script hash is supplied separately.

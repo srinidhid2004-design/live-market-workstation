@@ -71,6 +71,7 @@ class MarketFeed:
         clock: Callable[[], datetime], synthetic_history: HistoryLoader,
         on_ready: Callable[["MarketFeed"], Awaitable[None]] | None = None,
         on_observation: Callable[["MarketFeed", int], Awaitable[None]] | None = None,
+        on_evaluation: Callable[["MarketFeed", datetime], Awaitable[None]] | None = None,
     ) -> None:
         self.provider = provider
         self.store = store
@@ -78,6 +79,7 @@ class MarketFeed:
         self.synthetic_history = synthetic_history
         self.on_ready = on_ready
         self.on_observation = on_observation
+        self.on_evaluation = on_evaluation
         self.source = provider.source_name if provider else "synthetic_csv"
         self.data_mode: DataMode = provider.data_mode if provider else "synthetic"
         self._lock = asyncio.Lock()
@@ -230,7 +232,11 @@ class MarketFeed:
         return {interval: self._aggregate(minutes, interval, as_of) for interval in intervals}
 
     async def _publish(self, as_of: datetime) -> None:
-        if self._closed or not self._clients:
+        if self._closed:
+            return
+        if self.on_evaluation is not None:
+            await self.on_evaluation(self, as_of)
+        if not self._clients:
             return
         intervals = {client.interval for client in self._clients}
         try:

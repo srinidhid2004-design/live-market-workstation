@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
+from .candles import form_current_candles
 from .indicators import candle_fingerprint
 from .market_feed import _finish_store_work
 from .paper_accounts import PaperConflict, PaperNotFound, StreamSnapshot
@@ -89,6 +90,49 @@ class PaperStreams:
             observation_id=feed._observation_id, source_watermark=self.market_watermark,
             price=self.market_price, generation=self.market_epoch)
 
+    def _market_history(self, snapshot):
+        """Rebuild only the feed-owned receipt prefix with the shared candle code."""
+        current = {}
+        for row in self.store.read_prefix(snapshot.source, snapshot.observation_id):
+            if row.revision_of is not None:
+                current.pop(row.revision_of, None)
+            current[row.observation_id] = row
+        visible = sorted((row for row in current.values()
+            if datetime.fromisoformat(row.source_time_utc) <= snapshot.evaluated_at),
+            key=lambda row: (row.source_time_utc, row.observation_id))
+        minutes = form_current_candles(visible, evaluated_at=snapshot.evaluated_at,
+            cumulative_volume_field=self.feed.provider.cumulative_volume_field)
+        return self.feed._aggregate([candle.data for candle in minutes], snapshot.interval, snapshot.evaluated_at)
+
+    async def _value_accounts(self, accounts, snapshot_for, history_for):
+        """One trusted completed-candle path for feed and replay contexts."""
+        histories = {}
+        for account in accounts:
+            if account["state"] != "active" or not account["quantity"]:
+                continue
+            interval = await _finish_store_work(self.store.valuation_interval, account["account_id"])
+            if interval not in histories:
+                snapshot = snapshot_for(interval)
+                if snapshot is None:
+                    histories[interval] = None
+                    continue
+                history = await _finish_store_work(history_for, snapshot)
+                completed = [(candle, metadata) for candle, metadata in zip(
+                    history["candles"], history["metadata"], strict=True) if metadata["is_complete"]]
+                if not completed:
+                    histories[interval] = None
+                    continue
+                candle, metadata = completed[-1]
+                snapshot = replace(snapshot, evidence={**snapshot.evidence,
+                    "completed_candle_fingerprint": candle_fingerprint([candle], [metadata])})
+                histories[interval] = snapshot, candle, metadata
+            selected = histories[interval]
+            if selected is None:
+                continue
+            snapshot, candle, metadata = selected
+            await _finish_store_work(self.store.process_completed_candle, account["account_id"],
+                account["context_id"], candle, metadata, snapshot=snapshot)
+
     async def market_ready(self, feed):
         # Called only while feed._lock is held. The same order is used by HTTP.
         async with self.lock:
@@ -107,6 +151,9 @@ class PaperStreams:
                     for account in accounts:
                         await _finish_store_work(self.store.process_observation, account["account_id"],
                             account["context_id"], row, snapshot=snapshot)
+                # Recovery restores fills first, then values only the final revealed context.
+                await self._value_accounts(await self._accounts(feed.source, self._market_mode(feed)),
+                    self._market_snapshot, self._market_history)
             except Exception:
                 self.market_failed = True
 
@@ -125,6 +172,18 @@ class PaperStreams:
                         account["context_id"], row, snapshot=snapshot)
             except Exception:
                 # Stop paper execution at the failed arrival, preserving normal chart delivery.
+                self.market_failed = True
+
+    async def market_evaluation(self, feed, evaluated_at):
+        # MarketFeed holds its lock, including for no-client heartbeat completion.
+        async with self.lock:
+            if self.market_failed or not self._market_mode(feed):
+                return
+            try:
+                await self._value_accounts(await self._accounts(feed.source, self._market_mode(feed)),
+                    lambda interval: replace(self._market_snapshot(interval), evaluated_at=evaluated_at),
+                    self._market_history)
+            except Exception:
                 self.market_failed = True
 
     async def replay_open(self, owner, selection, cursor):
@@ -173,17 +232,25 @@ class PaperStreams:
                 session.epoch = secrets.token_hex(16)
                 session.watermark = session.price = None
                 session.failed = False
-            elif arrival and not session.failed:
+            elif not session.failed:
                 try:
-                    row = session.cursor.observation
-                    if self._eligible(row, session.watermark, replay=True):
-                        session.watermark = datetime.fromisoformat(row.source_time_utc)
-                        session.price = row.price
-                    snapshot = self._replay_snapshot(session, session.selection.interval)
-                    for account in await self._accounts(snapshot.source, "replay"):
-                        if self.attachments.get(account["context_id"]) == session.epoch:
+                    if arrival:
+                        row = session.cursor.observation
+                        if self._eligible(row, session.watermark, replay=True):
+                            session.watermark = datetime.fromisoformat(row.source_time_utc)
+                            session.price = row.price
+                        snapshot = self._replay_snapshot(session, session.selection.interval)
+                        for account in await self._accounts(snapshot.source, "replay"):
+                            if self.attachments.get(account["context_id"]) != session.epoch:
+                                continue
                             await _finish_store_work(self.store.process_observation, account["account_id"],
                                 account["context_id"], row, snapshot=snapshot)
+                    accounts = [account for account in await self._accounts(session.selection.source, "replay")
+                        if self.attachments.get(account["context_id"]) == session.epoch]
+                    await self._value_accounts(accounts,
+                        lambda interval: self._replay_snapshot(session, interval)
+                            if interval == session.selection.interval else None,
+                        lambda _: history)
                 except Exception:
                     session.failed = True
             return history
@@ -221,9 +288,15 @@ class PaperStreams:
         if snapshot.data_mode == "replay":
             self.attachments[account["context_id"]] = snapshot.generation
 
-    def check_attachment_capacity(self, snapshot):
-        if snapshot.data_mode == "replay" and len(self.attachments) >= MAX_ATTACHMENTS:
+    def check_attachment_capacity(self, snapshot, *, replacing=None):
+        count = len(self.attachments) - int(replacing in self.attachments)
+        if snapshot.data_mode == "replay" and count >= MAX_ATTACHMENTS:
             raise PaperConflict("context_unavailable")
+
+    def replace_attachment(self, old_account, new_account, snapshot):
+        # Called only after the reset transaction committed, while capture holds the lock.
+        self.attachments.pop(old_account["context_id"], None)
+        self.attach(new_account, snapshot)
 
     @staticmethod
     def public_context(snapshot):

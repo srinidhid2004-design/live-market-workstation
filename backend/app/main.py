@@ -101,7 +101,8 @@ def create_app(
         store = await asyncio.to_thread(ObservationStore, database_path) if provider is not None else None
         feed = MarketFeed(provider=provider, store=store, clock=clock, synthetic_history=synthetic_history,
             on_ready=paper_streams.market_ready if paper_streams else None,
-            on_observation=paper_streams.market_observation if paper_streams else None)
+            on_observation=paper_streams.market_observation if paper_streams else None,
+            on_evaluation=paper_streams.market_evaluation if paper_streams else None)
         application.state.market_feed = feed
         await feed.start()
         try:
