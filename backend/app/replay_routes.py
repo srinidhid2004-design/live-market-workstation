@@ -14,6 +14,7 @@ from starlette.datastructures import QueryParams
 from starlette.websockets import WebSocketState
 
 from .replay import ReplayArchive, ReplayCursor, ReplaySelectionError, ReplayUnavailable
+from .paper_streams import owner_cookie
 from .timeframes import INTERVAL_MINUTES, HistoryResponse, Interval, utc_text
 
 
@@ -132,7 +133,7 @@ async def _fail(
         await _close(socket, close_code)
 
 
-async def _playback(socket: WebSocket, selection: Selection, cursor: ReplayCursor) -> None:
+async def _playback(socket: WebSocket, selection: Selection, cursor: ReplayCursor, paper_streams=None, execution=None) -> None:
     speed = selection.speed
     state: ReplayState = "ready"
 
@@ -144,6 +145,11 @@ async def _playback(socket: WebSocket, selection: Selection, cursor: ReplayCurso
             **_context(selection, state, cursor, speed), "type": "snapshot",
             "candles": history["candles"], "metadata": history["metadata"],
         })
+
+    async def transition(operation, *, arrival=False, reset=False):
+        if paper_streams is None:
+            return await _worker(operation)
+        return await paper_streams.replay_transition(execution, operation, arrival=arrival, reset=reset)
 
     if not cursor.count:
         state = "empty"
@@ -162,11 +168,11 @@ async def _playback(socket: WebSocket, selection: Selection, cursor: ReplayCurso
             timeout = None if deadline is None else max(0.0, deadline - clock())
             await asyncio.wait({incoming}, timeout=timeout)
             if not incoming.done():
-                await snapshot(await _worker(cursor.advance))
+                await snapshot(await transition(cursor.advance, arrival=True))
                 if cursor.next_delay is None:
                     state = "completed"
                     deadline = None
-                    await snapshot(await _worker(cursor.complete))
+                    await snapshot(await transition(cursor.complete))
                 else:
                     deadline = clock() + replay_delay(cursor.next_delay, speed)
                 continue
@@ -187,7 +193,7 @@ async def _playback(socket: WebSocket, selection: Selection, cursor: ReplayCurso
                 state = "ready"
                 deadline = None
                 remaining = 0.0
-                await snapshot(cursor.reset())
+                await snapshot(await transition(cursor.reset, reset=True))
             elif action == "pause" and state == "playing":
                 assert deadline is not None
                 remaining = max(0.0, deadline - clock()) * speed
@@ -208,6 +214,7 @@ async def _playback(socket: WebSocket, selection: Selection, cursor: ReplayCurso
 
 def replay_router(
     archive: ReplayArchive, *, enabled: bool, allowed_origins: frozenset[str], utc_pattern: Pattern[str],
+    paper_streams=None,
 ) -> APIRouter:
     router = APIRouter(prefix="/api/replay")
     connections = 0
@@ -230,6 +237,7 @@ def replay_router(
             return
         await socket.accept()
         selection = None
+        execution = None
         reserved = False
         try:
             if not enabled:
@@ -248,7 +256,9 @@ def replay_router(
                     archive.load, selection.source, selection.symbol, datetime.fromisoformat(selection.start),
                     datetime.fromisoformat(selection.end), selection.interval,
                 )
-                await _playback(socket, selection, cursor)
+                if paper_streams is not None:
+                    execution = await paper_streams.replay_open(owner_cookie(socket.cookies), selection, cursor)
+                await _playback(socket, selection, cursor, paper_streams, execution)
         except (WebSocketDisconnect, OSError):
             pass
         except ReplaySelectionError as exc:
@@ -256,6 +266,8 @@ def replay_router(
         except Exception:
             await _fail(socket, selection, "replay_unavailable", "Replay is unavailable. Try again.", 1011)
         finally:
+            if paper_streams is not None:
+                await paper_streams.replay_close(execution)
             if reserved:
                 connections -= 1
 

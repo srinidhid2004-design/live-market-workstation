@@ -1,5 +1,6 @@
 import asyncio
 import re
+import secrets
 from collections.abc import Callable, Mapping
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -16,6 +17,9 @@ from .indicator_configurations import ConfigurationStore, ConfigurationUnavailab
 from .indicator_routes import indicator_router
 from .market_feed import DataMode, MarketFeed, ObservationProvider
 from .observations import DEFAULT_DATABASE, ObservationStore
+from .paper_accounts import PaperStore, PaperUnavailable
+from .paper_routes import paper_router
+from .paper_streams import COOKIE_NAME, PaperStreams, owner_cookie
 from .replay import ReplayArchive
 from .replay_routes import replay_router
 from .timeframes import INTERVAL_MINUTES, SYMBOL, HistoryResponse, Interval, aggregate_minutes, session_calendar
@@ -80,11 +84,24 @@ def create_app(
     clock: Callable[[], datetime] = utc_now,
     replay_cumulative_fields: Mapping[str, str] | None = None,
     configuration_database_path: Path | None = None,
+    paper_database_path: Path | None = None,
+    paper_market_mode: str | None = None,
 ) -> FastAPI:
+    paper_store = None
+    if paper_database_path is not None:
+        try:
+            paper_store = PaperStore(paper_database_path)
+        except PaperUnavailable:
+            pass
+    paper_streams = (PaperStreams(paper_store, clock=clock, market_mode=paper_market_mode,
+        same_database=Path(database_path).resolve() == Path(paper_database_path).resolve()) if paper_store else None)
+
     @asynccontextmanager
     async def lifespan(application: FastAPI):
         store = await asyncio.to_thread(ObservationStore, database_path) if provider is not None else None
-        feed = MarketFeed(provider=provider, store=store, clock=clock, synthetic_history=synthetic_history)
+        feed = MarketFeed(provider=provider, store=store, clock=clock, synthetic_history=synthetic_history,
+            on_ready=paper_streams.market_ready if paper_streams else None,
+            on_observation=paper_streams.market_observation if paper_streams else None)
         application.state.market_feed = feed
         await feed.start()
         try:
@@ -93,6 +110,16 @@ def create_app(
             await feed.stop()
 
     application = FastAPI(title="Live Market Workstation", lifespan=lifespan)
+    application.state.paper_streams = paper_streams
+    if paper_database_path is not None:
+        @application.middleware("http")
+        async def paper_correlation(request: Request, call_next):
+            response = await call_next(request)
+            if request.url.path.startswith("/api/") and owner_cookie(request.cookies) is None:
+                response.set_cookie(COOKIE_NAME, secrets.token_hex(32), httponly=True,
+                    samesite="strict", max_age=45 * 60, path="/api")
+            return response
+    application.include_router(paper_router(paper_streams))
     configuration_store = None
     if configuration_database_path is not None:
         try:
@@ -104,6 +131,7 @@ def create_app(
     application.include_router(replay_router(
         archive,
         enabled=provider is None, allowed_origins=LOCAL_ORIGINS, utc_pattern=UTC_TIME,
+        paper_streams=paper_streams,
     ))
 
     async def market_history(request: Request, selection: Interval, evaluated_at: datetime) -> MarketHistoryResponse:

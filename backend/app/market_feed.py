@@ -1,7 +1,7 @@
 """Share one persisted observation stream across local AAPL clients."""
 
 import asyncio
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import aclosing
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -69,11 +69,15 @@ class MarketFeed:
     def __init__(
         self, *, provider: ObservationProvider | None, store: ObservationStore | None,
         clock: Callable[[], datetime], synthetic_history: HistoryLoader,
+        on_ready: Callable[["MarketFeed"], Awaitable[None]] | None = None,
+        on_observation: Callable[["MarketFeed", int], Awaitable[None]] | None = None,
     ) -> None:
         self.provider = provider
         self.store = store
         self.clock = clock
         self.synthetic_history = synthetic_history
+        self.on_ready = on_ready
+        self.on_observation = on_observation
         self.source = provider.source_name if provider else "synthetic_csv"
         self.data_mode: DataMode = provider.data_mode if provider else "synthetic"
         self._lock = asyncio.Lock()
@@ -115,6 +119,9 @@ class MarketFeed:
             raise RuntimeError("Market feed already started or closed.")
         if self.store is not None:
             await _finish_store_work(self._restore_context)
+        if self.on_ready is not None:
+            async with self._lock:
+                await self.on_ready(self)
         self._started_at = self.clock()
         self._tasks.append(asyncio.create_task(self._heartbeat()))
         if self.provider is not None:
@@ -287,6 +294,8 @@ class MarketFeed:
                         self._phase = phase
                         if result.inserted:
                             self._remember(result.observation_id, source_time, observation.received_at)
+                            if self.on_observation is not None:
+                                await self.on_observation(self, result.observation_id)
                         if result.inserted or recovered:
                             await self._publish(self.clock())
         except Exception:

@@ -46,11 +46,12 @@ class Clock {
 
 async function harness({
   treeFails = false, fallback = 'closes', port = 'closed', racedExit = false,
-  closesDespiteFallbackFailure = false,
+  closesDespiteFallbackFailure = false, boundedPortTimeout = false,
 } = {}) {
   const clock = new Clock()
   const calls = []
   let child
+  let firstPortCheck
   const close = () => { child.exitCode = 0; child.emit('close', 0) }
   const context = createContext({
     Buffer, URL, queueMicrotask,
@@ -105,17 +106,23 @@ async function harness({
     },
     'node:net': {
       createConnection(options) {
-        calls.push({ action: 'port', options })
+        firstPortCheck ??= clock.now
+        calls.push({ action: 'port', options, at: clock.now })
         assert.notEqual(child.exitCode, null, 'Check the port only after owned-child closure')
         assert.equal(options.host, '127.0.0.1')
         assert.equal(options.port, 8000)
-        assert.equal(options.timeout, 1000)
+        const expectedTimeout = boundedPortTimeout ? Math.min(1000, 5000 - (clock.now - firstPortCheck)) : 1000
+        assert.equal(options.timeout, expectedTimeout)
         const socket = new EventEmitter()
-        socket.destroy = () => {}
+        socket.destroy = error => {
+          if (error) queueMicrotask(() => socket.emit('error', error))
+        }
         queueMicrotask(() => {
-          if (port === 'open') socket.emit('connect')
+          const result = typeof port === 'function' ? port(clock.now - firstPortCheck) : port
+          if (result === 'open') socket.emit('connect')
+          else if (result === 'timeout') clock.setTimeout(() => socket.emit('timeout'), options.timeout)
           else socket.emit('error', Object.assign(new Error('Simulated port result'), {
-            code: port === 'closed' ? 'ECONNREFUSED' : 'EACCES',
+            code: result === 'closed' ? 'ECONNREFUSED' : result === 'network-timeout' ? 'ETIMEDOUT' : 'EACCES',
           }))
         })
         return socket
@@ -195,11 +202,12 @@ test('a successful fallback return cannot replace actual process closure', async
 
 for (const treeFails of [false, true]) {
   test(`an open port fails cleanup after ${treeFails ? 'exact-child fallback' : 'tree termination'}`, async () => {
-    const run = await harness({ treeFails, port: 'open' })
+    const run = await harness({ treeFails, port: 'open', boundedPortTimeout: true })
     await run.start()
     await assert.rejects(run.stop(), /Port 8000 still accepts connections/)
     assert.equal(run.calls.at(-1).action, 'port')
     assert.ok(run.fallbackTargetsOwnedChild())
+    assert.equal(run.clock.now, 8500)
   })
 }
 
@@ -229,4 +237,49 @@ test('no child started produces no termination or network calls', async () => {
   const run = await harness()
   await run.stop()
   assert.deepEqual(run.calls, [])
+})
+
+test('a transient listener after child closure is observed closed without another termination', async () => {
+  const run = await harness({ port: elapsed => elapsed < 300 ? 'open' : 'closed' })
+  await run.start()
+  await run.stop()
+  const probes = run.calls.filter(call => call.action === 'port')
+  assert.deepEqual(probes.map(call => call.at), [3500, 3600, 3700, 3800])
+  assert.deepEqual(run.calls.filter(call => ['tree', 'fallback'].includes(call.action)).map(call => call.action), ['tree'])
+  assert.equal(run.clock.now, 3800)
+})
+
+test('a raced process exit still waits for transient listener release without killing again', async () => {
+  const run = await harness({ treeFails: true, racedExit: true, port: elapsed => elapsed < 200 ? 'open' : 'closed' })
+  await run.start()
+  await run.stop()
+  assert.deepEqual(run.calls.map(call => call.action), ['spawn', 'tree', 'port', 'port', 'port'])
+  assert.equal(run.clock.now, 200)
+})
+
+test('a permission failure after an open result fails immediately without consuming the release budget', async () => {
+  const run = await harness({ port: elapsed => elapsed === 0 ? 'open' : 'unknown' })
+  await run.start()
+  await assert.rejects(run.stop(), /Simulated port result/)
+  assert.equal(run.clock.now, 3600)
+  assert.equal(run.calls.filter(call => call.action === 'port').length, 2)
+})
+
+test('an unknown network timeout fails on its first probe without retrying', async () => {
+  const run = await harness({ port: 'network-timeout' })
+  await run.start()
+  await assert.rejects(run.stop(), /Simulated port result/)
+  assert.equal(run.clock.now, 3500)
+  assert.equal(run.calls.filter(call => call.action === 'port').length, 1)
+})
+
+test('the final socket probe is clamped to the remaining release budget and a timeout fails', async () => {
+  const run = await harness({
+    port: elapsed => elapsed < 4900 ? 'open' : 'timeout', boundedPortTimeout: true,
+  })
+  await run.start()
+  await assert.rejects(run.stop(), /Port 8000 shutdown check timed out/)
+  assert.equal(run.clock.now, 8500)
+  assert.equal(run.calls.filter(call => call.action === 'port').at(-1).options.timeout, 100)
+  assert.equal(run.calls.filter(call => call.action === 'tree').length, 1)
 })

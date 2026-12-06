@@ -12,6 +12,7 @@ const healthyBody = Buffer.from('{"status":"healthy"}')
 const networkErrors = new Set(['ECONNREFUSED', 'ECONNRESET', 'EACCES', 'ETIMEDOUT'])
 // Windows tree termination can finish before Node receives the owned child's close event.
 const backendCloseTimeout = 5000
+const openPortMessage = 'Port 8000 still accepts connections.'
 
 function healthProbe(milliseconds) {
   return new Promise(resolve => {
@@ -48,12 +49,12 @@ function waitForClose(closed, milliseconds) {
   return Promise.race([closed, deadline]).finally(() => clearTimeout(timer))
 }
 
-export function assertBackendPortClosed() {
+export function assertBackendPortClosed(timeout = 1000) {
   return new Promise((resolve, reject) => {
-    const socket = createConnection({ host: '127.0.0.1', port: 8000, timeout: 1000 })
+    const socket = createConnection({ host: '127.0.0.1', port: 8000, timeout })
     socket.once('connect', () => {
       socket.destroy()
-      reject(new Error('Port 8000 still accepts connections.'))
+      reject(new Error(openPortMessage))
     })
     socket.once('timeout', () => socket.destroy(new Error('Port 8000 shutdown check timed out.')))
     socket.once('error', error => {
@@ -61,6 +62,25 @@ export function assertBackendPortClosed() {
       else reject(error)
     })
   })
+}
+
+async function waitForBackendPortClosed() {
+  const deadline = performance.now() + backendCloseTimeout
+  let lastOpenError = new Error(openPortMessage)
+  while (performance.now() < deadline) {
+    const remaining = Math.floor(deadline - performance.now())
+    if (remaining <= 0) break
+    try {
+      await assertBackendPortClosed(Math.min(1000, remaining))
+      return
+    } catch (error) {
+      if (error.message !== openPortMessage) throw error
+      lastOpenError = error
+    }
+    const pause = Math.min(100, deadline - performance.now())
+    if (pause > 0) await delay(pause)
+  }
+  throw lastOpenError
 }
 
 export function backendService(app = 'app.main:app', extraArgs = [], extraEnv = {}) {
@@ -123,7 +143,7 @@ export function backendService(app = 'app.main:app', extraArgs = [], extraEnv = 
     }
     if (!await waitForClose(closed, backendCloseTimeout)) throw new Error('The test backend did not exit.')
     child = undefined
-    await assertBackendPortClosed()
+    await waitForBackendPortClosed()
   }
 
   return { startBackend, stopBackend }

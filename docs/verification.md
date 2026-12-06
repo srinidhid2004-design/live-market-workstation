@@ -1144,3 +1144,143 @@ Dependency manifests and locks remain unchanged. Retain the prior verified **0-v
 Finalization reran and passed safety scans for all 98 candidate text files, 35 Markdown files/130 local links, all 40 protected hashes, all 26 prior prompt hashes/22 foundation blobs, and the 38 other unchanged baseline files. Read-only SQLite checks retained query_only 1, schema 1, integrity `ok`, zero FK violations/sidecars, 226 rows/distinct fingerprints/max ID, and the exact protected hash. An in-memory-only check validated the 60-object v2 signature without migrating any file. Syntax passed for 34 Python and 17 JavaScript files, `pip check` found no broken requirements, ESLint had zero warnings, the 27-module production build passed in 866 ms, and `git diff --check` passed. No listeners or test processes remain; the index is empty and the exact 25-file scope remains. A pre-finalization snapshot confirms that only the four documentation files changed in this continuation.
 
 The self-contained manual publication script pins the reviewed 25 file blobs and allows only the expected feature SHA/origin fetch and push URLs. It checks local/tracking/actual remote feature and main refs, protected recording/schema/evidence, staged content and safety, then verifies the commit's exact paths/blobs before a feature-only push with tag following disabled. It rechecks unchanged main, matching feature refs, and a clean worktree/index afterward. The standalone staged checker passed seven isolated simulations, including missing/extra paths, credentials/private paths, changed evidence, and broken staged anchors. Recording-only checks require no Git operation, and v2 schema evidence requires only an in-memory SQLite connection. These review checks execute no real stage/commit/push. Commit subject: `Add persisted configurable chart indicators`.
+
+## Prompt 09H - atomic simulated order execution
+
+The complete 386-line newest `Pasted text(8).txt` is saved as [Prompt 09H](../prompts/09h-part-4-2-simulated-execution.md). The repository gate passed before edits: clean worktree/index; branch `feature/assignment-4-part-2`; local/tracking/actual GitHub feature `11e9b62f6204c4ec6cca2c8713fee3c7f2c9d0ff` (`Add persisted configurable chart indicators`); local/tracking/actual main `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f`; expected origin; no listeners on 8000/5173. Actual remote refs were read through GitHub without fetching or writing Git metadata. All 40 Python pins and 133 applicable npm entries/eight direct pins matched their locks. HEAD remains unchanged throughout this uncommitted checkpoint.
+
+### Service, evidence, and transaction contract
+
+One Python account/action service and pure exact accounting module implement simulated AAPL whole-share, long-only accounts. Default cash is $1,000; initial cash is positive and at most $1 billion; quantities/positions are at most 1,000,000. No fees, slippage, borrowing, shorting, broker, advice, or profitability claim is involved. Decimal inputs become exact fractions, persisted in the approved canonical forms; terminating decimal text is capped at 128 characters and rational components at 1,024 digits. Half-even cents are display-only. Independent repeating-average and rounding tests verify exactness; Vue never calculates financial results.
+
+Creation atomically inserts account/flat position with both versions zero. Stable creation/action IDs resolve before current-context, stale-position, or pending-order checks. An identical accepted retry returns the original order/fill, even after restart or context retirement; changed payload conflicts. New stale versions, a pending order, and flat close fail before insertion. Valid insufficient-cash/oversell requests may persist a rejected order; they advance account state only. Hold/wait create no order, fill, snapshot, version, or balance mutation. Creation is capped atomically at 1,000 accounts per source/mode, with existing creation retries still resolvable at the cap.
+
+`BEGIN IMMEDIATE` owns acceptance and each fill transition. The existing partial unique index also enforces one pending order. Buy/sell/close execute once at a later eligible immutable observation ID, using trusted server-prefix evidence. Close stores its positive acceptance-time quantity; injected growth does not increase it, and insufficient holdings reject the entire close without a partial fill. Cash, average cost, realized amount, order status, one fill, one immutable fill snapshot, cursor, and versions commit or roll back together. Numeric-limit failures roll back the cursor too. Position versions advance only on fills; state versions also cover accepted/rejected orders. The existing snapshot schema has no state-version column: its unique `fill_id` joins the corresponding committed fill's `state_version_after`, rather than adding a schema field.
+
+Feed execution runs after recorder persistence/ID assignment and before publication. Its executable source watermark excludes unusable observations and is separate from the chart's latest source time. Receipt-order IDs remain authoritative when receipt clocks tie or move backward. Duplicates, verified revisions, late source times, nonpositive/nonfinite prices, and live/constructed observations outside `0 <= original receipt - source <= 120 seconds` cannot fill. Ineligible accepted rows advance the processed cursor without moving the executable watermark. Replay ignores wall-clock freshness and can use only actively revealed selected arrivals, never future rows or a prior context seed as a new execution event. Pause/speed do not change that order. Replay reset/disconnect retires execution authority while preserving prior account history; no account reset/archive feature is added.
+
+Seven HTTP operations bring the exact public inventory to **15 HTTP operations and two unchanged market/replay WebSockets**. Malformed requests return bounded 422, unknown IDs 404, pre-order conflicts 409, unavailable storage 503, and persisted business rejections a 200 outcome. History pages are 1-100; body/query sizes and IDs are bounded. An explicit `paper_database_path` must select existing validated v2 storage shared with its observation context. Missing/v1/wrong storage leaves normal health/history available and paper operations unavailable. Default startup performs no migration or paper-database creation. Paper-enabled replay correlation uses an opaque HttpOnly/SameSite cookie and a server epoch; raw cookie values never enter public JSON, evidence, or logs. It adds no authentication or new socket protocol. See the [complete design](design-pipeline.md#prompt-09h-atomic-simulated-order-execution).
+
+The native Vue panel labels all actions simulated, displays exact/current state plus order/fill identities and UTC times, disables conflicting pending actions, and keeps hold/wait available. Lost/network/HTTP-5xx outcomes retain the original UUID/body for lookup before an explicit identical retry. A missing lookup never invents a new ID. Stale-position rejection refreshes state and requires explicit review. Current projections come from fresh GETs; delayed historical results and retired account/context/timeframe/mode/replay generations cannot replace them. Meaningful user operations update a polite status region without per-tick announcements.
+
+### Independent constructed accounting reference
+
+The fixture starts with a stored constructed price 99 at observation 1. It creates a disposable v2 database using the existing migration before server startup; it never uses or migrates the protected capture. New queued prices traverse the normal recorder/feed/service hooks. The expected calculation uses raw SQLite fill rows, `Decimal`/`Fraction`, and a separate cost-pool calculation; production accounting does not call this oracle.
+
+| Event | Exact independent calculation | Observed cash / shares / average cost / cumulative realized | Position version / state version |
+| --- | --- | --- | --- |
+| Create | Initial 1000, flat | 1000 / 0 / Unavailable / 0 | 0 / 0 |
+| Accept buy 4 after observation 1 | No already-revealed fill | 1000 / 0 / Unavailable / 0 | 0 / 1 |
+| Fill buy at observation 2, price 100 | `1000 - 4*100 = 600`; cost `400/4 = 100` | 600 / 4 / 100 / 0 | 1 / 2 |
+| Accept sell 1, then fill at observation 3, price 110 | `600+110=710`; realized `1*(110-100)=10` | 710 / 3 / 100 / 10 | 2 / 4 |
+| Accept close, stored quantity 3; fill at observation 4, price 105 | `710+3*105=1025`; realized `10+3*(105-100)=25` | 1025 / 0 / Unavailable / 25 | 3 / 6 |
+| Sell 1 while flat | Persist `position_quantity_unavailable`, no fill/balance change | 1025 / 0 / Unavailable / 25 | 3 / 7 |
+| Hold, wait, restart, original-request lookup/retry | Same logical ledger, no new mutation | 1025 / 0 / Unavailable / 25 | 3 / 7 |
+
+The three filled order IDs are 1/2/3 (buy 4, sell 1, close 3); order 4 is the retained rejected sell. Fill IDs 1/2/3 and snapshot IDs 1/2/3 reference observations 2/3/4, position versions 1/2/3, and fill state versions 2/4/6. Fill source times are `2026-11-09T14:30:10.000000Z`, `14:30:20.000000Z`, and `14:30:30.000000Z`; original receipt and execution times are respectively one second later. Fees are exactly zero. The oracle additionally checks each fill snapshot's mark, market value, equity, unrealized/total identity, exact stored average pairs, and final cash conservation. This validates required immutable fill snapshots; it adds no full P&L panel or completed-candle valuation history.
+
+In the focused screenshot run, account ID 1's order/request identities were: buy `a4d81611-321c-4a46-8eba-acdedf54bef8`, sell `49e04f4c-8204-4c85-b16b-27d11a09c8ea`, close `676345da-0a2b-4381-afa6-316632920247`, and rejected sell `9b894991-1326-49cb-a44c-c05bde329771`. These are disposable simulated request IDs, not credentials or real-account identifiers. Repeated independent test runs generate new UUIDs while preserving the asserted logical sequence and results.
+
+### Browser, restart, and database evidence
+
+The focused actual Vite/Uvicorn/installed-Chrome flow passed **1 test in 26.7 seconds**, with the test body **17.0 seconds**. It verified all expected states, pending controls, stored close quantity, safe rejection/input preservation, hold/wait no-ops, and a genuine backend-process restart on the same disposable database. Two identical buy retries, one before and one after restart, and the historical request lookup all returned the original order/fill. Full read-only SQL evidence before/after restart matched exactly: one account, one position, four orders, three fills, three snapshots, final state 7/position 3, and four observations. The original seed observation was preserved. This is actual local-stack constructed evidence, separate from the earlier captured Yahoo session.
+
+The seed's canonical observation-row SHA-256 was `0b1a889b44f730c951393ea8d670039d14b89bc572d902113ab16cadf2432677` before/after; the final four-row digest was `ee90729b1499d6cc457a46eb049de3555f90bcfe47bd4630e642fef5adbb25bb`. Schema 2, integrity `ok`, zero FK violations, and zero sidecars were verified at each read. The disposable whole-file hash is expected to change when observations and accounting rows are recorded; no claim equates it to the original capture or a read-only replay hash.
+
+The [public-safe constructed screenshot](evidence/09h-constructed-account.png), SHA-256 `361e1af8bb5d739fcddc792f5924366ddda2912ddb01a23f82125c301f8c288d`, shows cash 1025.00, zero shares, unavailable average, realized 25, versions 3/7, four orders and three fills, and Constructed/Simulated labels. It is an unmodified actual browser capture, visually inspected for readability and private paths. The chart retains its real Recorded wire mode and queued constructed feed's Connecting state; no live-provider status is manufactured.
+
+Both constructed backend processes had an enforced test-only external socket guard; each reported **zero external connection attempts**. Browser external HTTP/WebSocket requests and unexpected console/page errors were **zero**. The fixture delivered exactly three new observations. No Yahoo, broker, AI/model, or other provider session/request occurred. Read-only GitHub ref queries and the failed npm-registry audit are separate tooling activity.
+
+Focused-run browser HTTP accounting: history GET 2, indicator-value GET 7, account-list GET 6, account create 1, state GET 15, order-history GET 13, fill-history GET 13, actions POST 6; **63 total**. Separate test API requests were three fixture advances, two identical retries, one historical lookup, and two network-counter reads; the owned process helper also made two successful health checks. Two local market WebSockets connected. These are observed counts for this run, not provider subscriptions.
+
+### Preliminary checks and corrections
+
+The first combined focused backend run passed 44/45: a draft test row intended as a correction lacked a verified event identity and was correctly treated as independent. The fixture was corrected to carry its verified revision chain; production observation identity rules were preserved. An API test initially expected an historical account projection on accepted retry; it was corrected to assert original order/fill identity while allowing a current projection. Review added safe 422 validation for malformed interval evidence before stream capture, guarded replay-generation mismatch before cursor writes, and covered account-cap concurrency and ambiguous 5xx responses. None required a schema, dependency, or SMA change.
+
+The first actual focused browser attempt failed during setup: ten-second backend readiness ended in `ECONNREFUSED`, with no Uvicorn startup output or UI assertions. Separate bounded probes found factory/lifespan readiness in approximately 4.8-7.1 seconds, no deadlock, and no external-network attempt; that preliminary startup delay's cause was not proven. The second attempt completed the numeric and ledger assertions but failed the immediate port-closure check during restart. A subsequent strict check found the port closed, with the owned process gone. A first new-fixture-only condition poll then produced the third focused pass without increasing test bounds or inserting blind sleeps.
+
+The first managed complete run was **2 passed, 6 failed, 2 not run at the then-current 120-second global bound**, not a pass. Six existing backend-dependent tests failed at the same shared helper's immediate `Port 8000 still accepts connections` check after child closure. The new simulated flow passed in 19.4 seconds and the routed timeframe test passed; both replay cases were not reached. Later native checks found no listeners or remaining logged owned processes. The second harness correction moved bounded condition polling into the shared cleanup helper and removed the redundant new-fixture adapter. After confirmed owned-child closure, it retries only the exact positive port-open result at 100 ms intervals for at most five seconds, clamping each socket timeout to the remaining budget. Closure still requires `ECONNREFUSED`/`ECONNRESET`; unknown status, permission failure, timeout, or a persistent listener fails. No additional process termination, unrelated-PID lookup, unconditional pass, or application behavior change was added. That correction preserved all existing nine browser test bodies, the 45-second default, the 75-second scoped replay limit, and the then-current 120-second global bound. The later authorized global-bound refinement and successful normal-PowerShell result are recorded below.
+
+### Complete verification and review boundary
+
+| Check | Observed result |
+| --- | --- |
+| Complete backend, `backend/.venv/Scripts/python.exe -B frontend/.cache/run-backend-tests.py --timeout 300` | **199 passed in 65.863 seconds**, using the established Windows-compatible host runner. Its explicit backend-only guard is bounded at 300 seconds; browser bounds are unchanged. Includes all 152 earlier cases plus 13 math, 24 store, and 10 API/integration cases. |
+| `backend/.venv/Scripts/python.exe -B -m pip check` | No broken requirements found. |
+| Python AST syntax | All **42** eligible Python files passed, without writing bytecode. |
+| Shared cleanup helper focus | **18 passed**, including all 13 earlier cases and five new virtual-clock cases. Transient release requires confirmed closure, persistent-open cases fail at the exact five-second release bound, and unknown/permission/timeout failures never become passes. |
+| All frontend checks, `node --experimental-vm-modules --test` with every `frontend/checks/*.test.js` path | **63 passed in 1,256.49 ms**: 18 cleanup, 14 SMA, 16 saved-configuration, and 15 account/recovery/retirement cases. |
+| ESLint, `npm.cmd --prefix frontend run lint` | Passed with zero warnings. |
+| Production build, `npm.cmd --prefix frontend run build` | Passed: **30 modules in 2.82 seconds**, script `index-DR_fuir8.js`. |
+| Constructed test factory's writable-target boundary | Protected original and disposable v1 paths were refused before recorder construction; generated v2 was accepted with its one baseline row unchanged. The factory opens schema validation read-only/query_only and performs no implicit migration. |
+| JavaScript syntax | All **20** eligible JavaScript files passed; the production build also compiled the Vue components. |
+
+After the shared cleanup correction, the smallest existing health/outage/recovery browser check stopped at initial readiness in **12.4 seconds**, before any cleanup assertion: no Uvicorn startup output and ten seconds of `ECONNREFUSED`. No further full-suite retry was made. One separately bounded 20-second, owned-child import-timing diagnostic observed spawn at 0.044 seconds, first Python stderr at 0.265, Uvicorn process logging at 13.579, lifespan ready at 13.596, and HTTP 200 with exact `{"status":"healthy"}` at 13.667. Existing pandas/exchange-calendar imports dominated; paper-module cumulative imports were approximately 0.09/0.15 seconds. Instrumentation itself adds overhead, so those times do not prove the failed uninstrumented child's exact cause/duration. They establish successful local HTTP and no lifespan deadlock in that diagnostic. The owned child exited and its listener closed.
+
+### Final Prompt 09H normal-PowerShell acceptance
+
+The student supplied two completed normal-PowerShell runs. The first reached **8 passed and 2 not run** when the entire suite hit its **120-second global limit**. No test assertion failed, and both ports were released. This remains preliminary history, rather than a full pass. The second and final bounded run used `--global-timeout=180000` and reported **10 Playwright tests passed in 2.0 minutes**. Its final listener check found **no listeners on ports 8000 or 5173**. This successful result supersedes the pending complete-suite status and the preliminary global timeout.
+
+The current complete-suite global bound is **180 seconds**. The existing individual limits remain unchanged: **45-second default**, **75 seconds for the long two-run replay test**, ten-second backend readiness, and the bounded owned-process cleanup checks. Only the command-line whole-suite allowance changed; no test assertion, application behavior, replay timing, dependency, or configuration was changed. The repeatable command from the project root with ports free is:
+
+```powershell
+npm.cmd --prefix .\frontend run test:connection -- --global-timeout=180000
+```
+
+The successful simulated execution browser flow matched the independent SQLite oracle and Vue account: buy 4 at 100 left cash 600, shares 4, average 100, realized 0; sell 1 at 110 left cash 710, shares 3, average 100, realized 10; close of stored quantity 3 at 105 left cash **1025**, shares **0**, average **Unavailable**, realized **25**. Exactly **four orders** remained (three filled and one safely rejected sell), with **three fills** and **three fill snapshots**. Position version ended at **3**; the successful fill ledger reported state versions **2, 4, 6**. The retained rejection did not change cash, holdings, or fills; hold/wait remained no-ops. Backend restart preserved the complete ledger. Identical retries returned their original results without duplicate orders, fills, snapshots, or mutations, and historical request lookup passed.
+
+Existing health/outage/recovery, recorded-feed, SMA, saved-range, stale-response/socket, and replay regressions all passed. **Application errors, external browser requests, Yahoo/provider requests, and Python external attempts were zero.** Expected intentional outage and teardown `ECONNREFUSED`/`ECONNRESET` messages were non-failing. This is constructed simulated execution and offline regression evidence, separate from the earlier live Yahoo capture. This documentation finalization uses the supplied successful result and reruns neither Playwright nor a provider connection.
+
+The production-only audit attempt used a 10-second fetch timeout and zero retries; it failed with `ENOTFOUND registry.npmjs.org`, exit 1. This is an unavailable fresh audit, not a vulnerability finding or a new pass. The previously verified zero-vulnerability production result remains historical evidence with manifests/locks unchanged. No dependency or machine-level update was made.
+
+Final non-service audit passed: **111 candidate text files**, **36 Markdown files/146 local links and anchors**, **42 Python/20 JavaScript syntax checks**, **43 protected hashes plus 49 other unchanged baseline paths**, all **27 prior prompt-tree files** and **22 foundation prompt/data Git blobs**. All four previous PNGs are byte-identical. The new screenshot passed PNG chunk CRC/metadata checks, containing only image chunks and no text/EXIF metadata. Credential/private-path/runtime/generated-output/dependency tracking and staged-content checks passed; the index is empty. The old nine browser test bodies, Playwright configuration, Vite setup, indicator math, migration/schema module, dependencies/locks, Part 4.1 report, and approved plan are unchanged. Only the narrowly justified shared process helper and its focused tests changed in the earlier harness. `git diff --check` passed, with one informational LF-to-CRLF notice.
+
+| Protected evidence, before and after | Observed result |
+| --- | --- |
+| Original Part 4.1 SQLite access | Read-only URI, `query_only=1`, schema 1, 226 rows/distinct fingerprints, maximum ID 226, integrity `ok`, zero FK violations, no sidecars. |
+| Original SHA-256 before | `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8` |
+| Original SHA-256 after | `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8` |
+| Existing v2 schema, validated in memory only | Same 60-object signature SHA-256 `fe360a96f0e920d622aab043e978f054968a9dc134c3675021180bea9c10e4b0`; no schema/module modification or runtime migration. |
+| Installed dependencies | All 40 Python pins, 133 applicable npm entries, and eight direct frontend pins match unchanged locks. |
+
+The exact **25-file** review scope is:
+
+```text
+README.md
+backend/app/main.py
+backend/app/market_feed.py
+backend/app/paper_accounts.py
+backend/app/paper_math.py
+backend/app/paper_routes.py
+backend/app/paper_streams.py
+backend/app/replay_routes.py
+backend/tests/paper_fixture.py
+backend/tests/test_indicator_routes.py
+backend/tests/test_paper_accounts.py
+backend/tests/test_paper_math.py
+backend/tests/test_paper_routes.py
+docs/design-pipeline.md
+docs/evidence/09h-constructed-account.png
+docs/verification.md
+frontend/checks/backend-service.test.js
+frontend/checks/paper-account-view.test.js
+frontend/src/components/CandleHistory.vue
+frontend/src/components/PaperAccount.vue
+frontend/src/paperAccountView.js
+frontend/tests/backend-service.js
+frontend/tests/paper-execution.spec.js
+handoffs/current.md
+prompts/09h-part-4-2-simulated-execution.md
+```
+
+No runtime migration, provider connection, Part 4.1 report change, instructor-material change, Git write, or main modification is authorized. Full P&L/valuation history (Prompt 09I), account reset, backtests, historical retrieval, CI, and Part 4.3 remain deferred. Stop for review; suggested commit subject: `Add atomic simulated order execution`.
+
+Final native listener checks found **no listeners on 8000 or 5173**. Logged owned backend/worker processes, including the diagnostic launcher and Python child, were gone; disposable smoke-test databases/directories were removed. No unrelated process was terminated. Node VM/NO_COLOR notices, asyncio slow-task diagnostics, Git line-ending notices, and intentional outage/teardown `ECONNREFUSED`/`ECONNRESET` logs are distinct from the recorded readiness/cleanup failures. Feature local/tracking/actual remote remain `11e9b62f6204c4ec6cca2c8713fee3c7f2c9d0ff`, and main local/tracking/actual remote remain `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f`. Worktree changes are the 25 reviewed files above; the index is empty.
+
+### Prompt 09H documentation finalization and publication review
+
+This continuation records the student's successful normal-PowerShell evidence and changes only README, design notes, this verification record, and the handoff. Application/test code, the saved prompt, dependencies/locks, all images, the Part 4.1 report, instructor materials, and recorded observations remain unchanged. No browser suite, provider, service, or runtime-migration storage was opened for this finalization.
+
+Repeated checks passed: **111 candidate text files**, **36 Markdown files/148 local links and anchors**, **42 Python/20 JavaScript syntax checks**, **43 protected plus 49 unrelated baseline hashes**, all **27 prior prompt-tree files/22 foundation blobs**, and PNG CRC/metadata checks. The protected original was inspected only through read-only/query_only SQLite: schema 1, 226 rows/distinct fingerprints/max ID, integrity `ok`, zero FK violations/sidecars, and unchanged `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8`. The existing 60-object v2 signature was checked in disposable memory only; no writable runtime was accessed. All 40 Python pins/133 applicable npm entries/eight direct pins match their locks. `pip check` found no broken requirements; ESLint passed with zero warnings; the **30-module build passed in 1.79 seconds**, retaining `index-DR_fuir8.js`. `git diff --check`, exact 25-file scope, empty-index, and native zero-listener checks passed. The production audit was not rerun; the prior zero-vulnerability result and later managed registry-DNS limitation remain accurately distinguished.
+
+The separate self-contained normal-PowerShell publication script is prepared for review, not executed. It requires the starting feature SHA and unchanged local/tracking/actual remote main, pins the exact 25 reviewed files and screenshot, verifies read-only recording/staged schema/evidence/safety, checks committed contents against reviewed staged blobs, and allows only the feature push with no tags. It then requires matching local/tracking/actual remote feature SHAs, unchanged main, and a clean worktree/index. Its reviewed SHA-256 is supplied with the review handoff; no staging, commit, push, merge, or Git metadata write occurs in this turn.

@@ -8,6 +8,7 @@ import { intervals, symbol, useMarketFeed } from '../marketFeed.js'
 import { useReplayFeed } from '../replayFeed.js'
 import { configurationColor, configuredSeriesPoints } from '../configurationView.js'
 import ConfiguredIndicators from './ConfiguredIndicators.vue'
+import PaperAccount from './PaperAccount.vue'
 import ReplayControls from './ReplayControls.vue'
 
 const props = defineProps({ replay: Boolean })
@@ -15,6 +16,7 @@ const chartHost = ref(null)
 const candles = ref([])
 const selected = ref(null)
 const savedIndicatorsOpen = ref(false)
+const paperAccountOpen = ref(false)
 const configuredResults = ref([])
 const configuredSeries = new Map()
 const shortWindow = ref(String(defaultWindows.short))
@@ -219,6 +221,10 @@ const indicatorContext = computed(() => {
   }
 })
 
+const paperContext = computed(() => indicatorContext.value ? {
+  ...indicatorContext.value, observation_id: feed.value?.observation_id ?? null,
+} : null)
+
 function refreshIndicators() {
   if (shortWindow.value !== String(appliedWindows.value.short)
     || longWindow.value !== String(appliedWindows.value.long)) {
@@ -398,6 +404,11 @@ onBeforeUnmount(() => {
       {{ savedIndicatorsOpen ? 'Hide saved indicators' : 'Configure saved indicators' }}
     </button>
     <ConfiguredIndicators v-if="savedIndicatorsOpen" :context="indicatorContext" @values="configuredResults = $event" />
+
+    <button type="button" @click="paperAccountOpen = !paperAccountOpen">
+      {{ paperAccountOpen ? 'Hide simulated account' : 'Open simulated account' }}
+    </button>
+    <PaperAccount v-if="paperAccountOpen" :context="paperContext" />
 
     <template v-if="selected">
       <label for="inspect-candle">Inspect candle (UTC)</label>
