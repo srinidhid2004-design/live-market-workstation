@@ -1418,3 +1418,94 @@ A self-contained feature-only publication script is prepared separately in ignor
 Publication-script validation passed with actual **Windows PowerShell 5.1.26100.10068**, zero parser errors, **54 fake-only orchestration scenarios**, **three isolated native-helper groups**, and **51 Python verifier cases**. Scenarios cover ref/origin/scope/hash/evidence drift, recording rejection at all four gates, staging/commit/push failures, staged/committed content and safety, and final clean/synchronized state. The native groups exercise nine argument edge cases, UTF-8/80,000-byte stdin, empty stdout, nonzero exit, and bounded termination/closure of only a harmless owned child. Extracted real Python scanners/preservation functions are exercised separately from mocked control-flow failures, and the extracted read-only candidate audit passes against this checkout. The actual publication orchestration is never executed; simulations replace external boundaries and refuse unexpected operations.
 
 Preliminary script review found two Windows compatibility issues before publication: .NET Framework lacks `ProcessStartInfo.StandardInputEncoding`, and PowerShell function calls require a quoted literal `'--'` to preserve the Git argument separator. The ignored script now writes UTF-8 through the owned stdin byte stream and preserves the literal separator. Full main refs avoid tag/branch ambiguity. These changes affect only the publication helper, not application/test behavior. The host restricted launching the validation harness with `-File`; its same code was validated through inline `-Command` without changing execution policy. No dependency, machine setting, provider connection, or Git write was needed. Final file/blob pins and the validation results are rechecked after the documentation freeze; the reviewed script hash is supplied separately.
+
+## Prompt 09J - deterministic sequential SMA backtesting
+
+The complete newest `Pasted text(10).txt` was read, all 503 lines/17,113 UTF-8 bytes. The [saved prompt](../prompts/09j-part-4-2-backtesting.md) is verbatim, with no private-path substitution, SHA-256 `a164170c827dbdb8d4179a4f80a450934bbf97cb2b8a19b9438949f4bf41b029`. All required instructions, design/plan/verification/handoff records, earlier assigned prompts, and relevant source/test patterns were reviewed before editing. Intermittent workspace reconnections interrupted read-only commands; pinned GitHub content at the clean starting commit supplied remaining document reads. These were environment transport errors, not application-test failures.
+
+### Preflight and preservation boundary
+
+The mandatory gate passed before any tracked edit: branch `feature/assignment-4-part-2`; HEAD/tracking/actual GitHub feature `850fd87351763f1ac98f7884162bf89df989b437` (`Add simulated P&L history and safe reset`); local/tracking/actual main `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f`; clean worktree/index, no Git operation, approved origin, and no listeners on 8000/5173. The original recording opened read-only/immutable with `query_only=1`: schema 1, 226 rows/distinct fingerprints/max ID, integrity `ok`, zero FK violations/sidecars, and unchanged before/after SHA-256 `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8`.
+
+Existing Python 3.14.7, Node 24.20.0, npm 11.19.0, and PowerShell work; all 40 Python pins, 133 applicable npm entries, and eight direct frontend pins match unchanged locks. Before source edits, ignored baselines captured all 122 tracked files plus the original recording, including 47 protected paths (29 prior prompt-tree files and six earlier PNGs). The approved v2 schema already contains all seven backtest/dataset tables; its existing 60-object signature remains the preservation boundary. No new dependency, schema change, runtime migration, provider connection, or Git write is authorized.
+
+### Independent constructed reference
+
+The eleven one-minute AAPL candles start at `2026-11-09T14:30:00Z`. With SMA 2/3, initial cash 1000, quantity 4, and zero fees/slippage, independent Fraction arithmetic gives decisions at candle indices 5/7/9/11. Their orders are buy/close/buy/close; the first three fill at later candle opens 6/8/10 for prices 8/12/18. The last close remains `unfilled/no_next_candle`, leaving four shares open. The close-equity sequence is `1000,1000,1000,1000,1000,996,972,1016,1016,1024,948`. Final cash is 944, average cost 18, realized 16, unrealized -68, total/absolute return -52, final equity 948, and percentage return -5.2%. Maximum drawdown is `(1024-948)/1024=19/256`, or 7.421875%, including initial equity in the peak calculation. These are expected values; observed run/browser results are recorded only after their completed checks.
+
+The processor resolves eligible pending orders using only the current open before close valuation, writes one close-equity point, advances the shared confirmed SMA state, and submits any later-candle action. Adjacent boundary equality is allowed; a later candle identity is required. A delayed signal cannot backdate execution into an open preceding its availability. Each candle's evidence commits atomically; a failed run retains earlier valid committed rows with null terminal metrics and a safe code. Manual-account tables remain separate.
+
+### Implementation and API evidence
+
+Prompt 09J adds `backtest_engine.py`, `backtest_store.py`, and `backtest_routes.py`, plus the accessible `BacktestWorkstation.vue`. The implementation reuses the verified completed-candle SMA state and exact simulated-account arithmetic. It imports only immutable constructed datasets, persists each run in the existing seven schema-v2 backtest tables, and never reads future candles during a decision. Nine operations bring the route inventory to 26 HTTP operations; both existing WebSockets and their version-1 messages are unchanged. Default startup keeps storage unavailable. Tests use only explicit disposable v2 databases, and no provider or broker request occurred.
+
+The explicit index regression `test_all_histories_paginate_and_zero_based_equity_cursor_is_valid` converts logical candle/equity indexes to zero-based values, verifies `next_cursor == "0"`, and paginates decisions, orders, fills, and equity. After the saved indexing correction, the 38 focused engine/store/route tests passed in 17.738 seconds. Complete backend discovery then passed **262 tests in 123.648 seconds**. Non-failing pandas and asyncio timing diagnostics were retained; no test was skipped or weakened.
+
+The frontend module checks passed **92 tests** with the required Node VM-modules flag. ESLint passed with zero warnings, Vite transformed 33 modules in the successful production build, and `pip check` reported no broken requirements. The first local Node invocation omitted the VM flag and produced one module-loader error; the corrected project command passed and supersedes that command-only mistake.
+
+### Browser acceptance and corrections
+
+The first focused browser attempts exposed evidence-harness defects, not engine result mismatches: the summary test looked for values through a `<dl>` locator that did not select the sibling `<dd>`; the independent oracle and expected-action list called warm-up `skip` while the shared engine/reference correctly used `wait`; and the multi-run fixture checker retained the stale oracle wording. Those three expectations were corrected without changing application arithmetic or weakening any result assertion. Focused Chrome then passed both retirement and complete constructed-run flows. It verified persistence across a real backend restart, identical request retries, stale-response protection, zero unexpected application errors, zero browser external requests, and the exact SQL/API/Vue result.
+
+The new backtest app factory has a heavier cold import than the earlier factories and repeatedly exceeded their shared ten-second readiness default. `backendService` now accepts an optional readiness value while retaining ten seconds for every existing caller; only the new backtest fixture requests 15 seconds, inside its bounded 20-second setup slot. Individual test timeouts and all legacy assertions remain unchanged.
+
+The first complete run under `--global-timeout=180000` reached **7 passed, 6 not run** with no assertion failure before the global deadline, and cleanup released both ports. The final bounded command was:
+
+```powershell
+npm.cmd --prefix .\frontend run test:connection -- --global-timeout=300000
+```
+
+It passed **all 13 Playwright tests in 4.6 minutes**. Existing health/outage/recovery, market data, SMA, saved configuration, paper execution, P&L/reset, replay, request-retirement, and cleanup regressions all passed alongside the new backtest flows. Expected intentional-outage and teardown `ECONNREFUSED`/`ECONNRESET` output was non-failing. No application service remained listening on ports 8000 or 5173 afterward.
+
+### Exact constructed result and evidence
+
+The independent SQLite oracle, API, and Vue matched four orders, three fills, and the complete eleven-point equity curve. Fills were 4 shares at opens 8, 12, and 18. The last close order remained unfilled with `no_next_candle`. Final values were cash 944, quantity 4, average cost 18, realized P&L 16, unrealized P&L -68, market value 4 (four shares at final close 1), total/absolute return -52, equity 948, percentage return -5.2%, and drawdown `19/256` = 7.421875%. The public-safe [constructed screenshot](evidence/09j-constructed-backtest.png) has SHA-256 `9a2327a589743981aa9f4eda6be3aae5333557df9c7d793eba06ddc5a9fce3ef` and visibly includes provenance, settings, terminal results, the curve/table, decisions, orders, fills, the unfilled reason, and limitations.
+
+This evidence establishes that the implementation follows the documented sequential strategy and exact accounting for the constructed fixture. It does not establish profitability on unseen data, include transaction costs/slippage, download historical Yahoo data, force final liquidation, place a real order, or provide financial advice. Historical provider retrieval, CI/GitHub Actions, runtime migration, models/agents, final Part 4.2 report/video, and Canvas submission remain separate checkpoints.
+
+### Final preservation and review boundary
+
+After the browser pass and documentation edits, the 38 focused backtest tests passed again in 17.581 seconds, all 92 frontend checks passed again, ESLint remained at zero warnings, and the 33-module production build passed. The final documentation check validated 172 local links/anchors across 38 project Markdown files. Safety scanning passed across all 21 changed text files, and `git diff --check` passed with only Git's existing LF-to-CRLF notices.
+
+The protected recording was reopened read-only/immutable and independently reported schema 1, integrity `ok`, zero foreign-key violations, 226 rows, 226 distinct fingerprints, maximum observation ID 226, and zero sidecars. Its before/after SHA-256 remained `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8`. The final screenshot hash remained `9a2327a589743981aa9f4eda6be3aae5333557df9c7d793eba06ddc5a9fce3ef`. Ports 8000/5173 had no listeners, the Git index was empty, feature HEAD/tracking matched `850fd87351763f1ac98f7884162bf89df989b437`, and local/tracking main matched `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f`.
+
+The earlier ignored diagnostic directory, `backend/backtest-probe-df0svs3d/`, held a disposable constructed SQLite copy from cold-start timing. The initial exact-path removal was denied by command policy; that remains historical cleanup evidence. The student subsequently confirmed cleanup, and the publication review independently verified that the directory no longer exists. No diagnostic-directory cleanup remains pending. Nothing is staged, committed, pushed, merged, or migrated at this review boundary.
+
+### Prompt 09J publication preparation after verified cleanup
+
+This continuation uses the completed 262-backend/92-frontend/13-browser evidence without rerunning the backend or browser suites. Only README, design, verification, and handoff wording changes: confirmed cleanup replaces the stale deletion instruction; final market value is corrected to `4*1=4`; import idempotency is accurately described as content/provenance identity; the exact nine operations, cursor kinds, hold/wait behavior, and current 300-second browser command are documented. All application/test bytes, prior prompts/data, dependencies, schema, and evidence images remain unchanged from the reviewed checkpoint.
+
+Repeated checks passed across 135 candidate files/128 text files, 38 Markdown files/172 local links and anchors, 52 Python/24 JavaScript syntax checks, 47 protected plus 67 other unchanged baseline paths, all 29 prior prompt-tree hashes, and 22 foundation prompt/data Git blobs. Seventeen frozen source/test/public-prompt hashes and the reviewed PNG hash are enforced; all seven images pass CRC/metadata checks. Credential/private-path/runtime/sidecar/generated/dependency/ignored-file scans, exact 22-file scope, empty index, no Git operation, `git diff --check`, and zero listeners on 8000/5173 pass. Original SQLite is inspected read-only/immutable/query_only and retains schema 1, 226 rows, integrity `ok`, zero FK violations/sidecars, and the exact original hash above. The existing 60-object v2 signature is checked in memory only. All 40 Python pins/133 applicable npm entries/eight direct frontend pins match unchanged locks. `pip check` found no broken requirements; ESLint passed with zero warnings; the 33-module build passed in 6.47 seconds (`index-BLCMnYr1.js`). Local/tracking/actual remote feature and main refs match the required starting SHAs. No provider, service, runtime migration, or Git write occurs here.
+
+The self-contained, ignored `frontend/.cache/publish-09j.ps1` is prepared for review, not executed. It pins all 22 reviewed raw hashes, all 135 candidate Git blob identities and modes, protected/unrelated files, the original recording, and the evidence PNG. It checks recording preservation and completed probe cleanup before staging, before commit, before push, and after push; validates complete working/staged/committed contents and safety; requires the approved single origin and exact local/tracking/actual remote refs; and permits only one resulting single-parent feature commit with subject `Add deterministic sequential SMA backtesting` and a no-force/no-tags feature push. It never switches, merges, modifies, or pushes main. Its final SHA-256 is reported separately to avoid a circular document/script hash.
+
+Actual Windows PowerShell 5.1.26100.10068 parsing passed with zero errors. Validation passed 55 AST-based fake-only publication scenarios, three isolated native-helper groups, and 56 Python pure/model verifier cases, plus the real extracted read-only candidate audit. Cases cover origin/ref/scope/raw/blob/mode/evidence drift, the four recording gates, incomplete cleanup, unsafe contents, commit parent/subject, failed staging/commit/push, final synchronization and clean state. Native checks cover nine argument edge cases, Unicode/80,000-byte UTF-8 input, empty output, nonzero exit, and bounded cleanup of only a harmless owned child. Simulations replace external boundaries and reject unexpected operations; the actual publication orchestration never runs. The same checks are repeated after the final documentation pins are regenerated.
+
+A preparation-only filename replacement initially targeted the old ignored publisher instead of the new filename. It was caught before publication validation or execution. The old 09I helper was restored byte-for-byte and independently checked against its original 62,738-byte SHA-256 `80227becb2dac4a264223a1ef62ee30245a5ea981256425be0b48b95bb968dc7`; the new script path and ignore checks were then corrected. No application, test, evidence, runtime database, or Git metadata changed as a result. Git's existing line-ending notices remain informational. Stop for review before executing the publication script.
+
+The exact reviewed publication scope is:
+
+```text
+README.md
+backend/app/indicators.py
+backend/app/main.py
+backend/app/backtest_engine.py
+backend/app/backtest_routes.py
+backend/app/backtest_store.py
+backend/tests/test_indicator_routes.py
+backend/tests/backtest_fixture.py
+backend/tests/test_backtest_engine.py
+backend/tests/test_backtest_routes.py
+backend/tests/test_backtest_store.py
+docs/design-pipeline.md
+docs/evidence/09j-constructed-backtest.png
+docs/verification.md
+frontend/src/App.vue
+frontend/tests/backend-service.js
+frontend/checks/backtest-view.test.js
+frontend/src/backtestView.js
+frontend/src/components/BacktestWorkstation.vue
+frontend/tests/backtest.spec.js
+handoffs/current.md
+prompts/09j-part-4-2-backtesting.md
+```

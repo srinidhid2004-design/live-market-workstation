@@ -156,6 +156,41 @@ def _exact(value: Fraction | None) -> ExactValue | None:
     return {"numerator": str(value.numerator), "denominator": str(value.denominator)}
 
 
+class SmaCursor:
+    """Advance the shared exact completed-close calculation one candle at a time.
+
+    It owns no dataset or future rows. Both chart snapshots and sequential
+    backtests use this state machine, including the equality/crossover policy.
+    """
+
+    def __init__(self, short_window: int = 5, long_window: int = 20):
+        validate_windows(short_window, long_window)
+        self.short_window = short_window
+        self.long_window = long_window
+        self._totals = [Fraction()]
+        self.side: Side = "unset"
+
+    def advance(self, close: Fraction, *, is_complete: bool = True) -> dict:
+        if type(close) is not Fraction or type(is_complete) is not bool:
+            raise IndicatorValidationError("The SMA cursor requires an exact close and completion flag.")
+        short = long = None
+        crossover: Crossover = "none"
+        previous = self.side
+        if is_complete:
+            self._totals.append(self._totals[-1] + close)
+            if len(self._totals) > self.short_window:
+                short = (self._totals[-1] - self._totals[-self.short_window - 1]) / self.short_window
+            if len(self._totals) > self.long_window:
+                long = (self._totals[-1] - self._totals[-self.long_window - 1]) / self.long_window
+                assert short is not None
+                current: Side = "above" if short > long else "below" if short < long else self.side
+                if self.side != "unset" and current != self.side:
+                    crossover = "upward" if current == "above" else "downward"
+                self.side = current
+        return {"short": short, "long": long, "previous_side": previous,
+            "side": self.side, "crossover": crossover, "completed_count": len(self._totals) - 1}
+
+
 def calculate_sma(
     candles: Sequence[CandleData], metadata: Sequence[CandleMetadata], *,
     short_window: int = 5, long_window: int = 20, context: Mapping[str, object] | None = None,
@@ -163,38 +198,24 @@ def calculate_sma(
     """Return exact comparisons and display values for completed candles only."""
     validate_windows(short_window, long_window)
     normalized, normalized_metadata, closes = _snapshot(candles, metadata)
-    completed_totals = [Fraction()]
-    side: Side = "unset"
+    cursor = SmaCursor(short_window, long_window)
     rows: list[SmaRow] = []
     prefix = hashlib.sha256()
     for index, (details, close) in enumerate(zip(normalized_metadata, closes, strict=True)):
-        short = long = None
-        crossover: Crossover = "none"
-        row_side = side
-        if details["is_complete"]:
-            completed_totals.append(completed_totals[-1] + close)
-            if len(completed_totals) > short_window:
-                short = (completed_totals[-1] - completed_totals[-short_window - 1]) / short_window
-            if len(completed_totals) > long_window:
-                long = (completed_totals[-1] - completed_totals[-long_window - 1]) / long_window
-                assert short is not None
-                current: Side = "above" if short > long else "below" if short < long else side
-                if side != "unset" and current != side:
-                    crossover = "upward" if current == "above" else "downward"
-                side = current
-            row_side = side
+        result = cursor.advance(close, is_complete=details["is_complete"])
+        short, long = result["short"], result["long"]
         prefix.update(_json({"candle": normalized[index], "metadata": details}).encode("utf-8"))
         rows.append({
             **details, "short_sma": float(short) if short is not None else None,
             "long_sma": float(long) if long is not None else None,
             "short_exact": _exact(short), "long_exact": _exact(long),
-            "side": row_side, "crossover": crossover, "completed_count": len(completed_totals) - 1,
+            "side": result["side"], "crossover": result["crossover"], "completed_count": result["completed_count"],
             "short_window": short_window, "long_window": long_window,
             "input_fingerprint": _input_fingerprint(prefix.hexdigest(), short_window, long_window),
         })
     snapshot_fingerprint = _hash({"candles": normalized, "metadata": normalized_metadata})
     return {
-        "short_window": short_window, "long_window": long_window, "completed_count": len(completed_totals) - 1,
+        "short_window": short_window, "long_window": long_window, "completed_count": len(cursor._totals) - 1,
         "candle_fingerprint": snapshot_fingerprint,
         "input_fingerprint": _input_fingerprint(snapshot_fingerprint, short_window, long_window),
         "context_fingerprint": _hash(dict(context or {})), "rows": rows,

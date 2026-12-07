@@ -83,9 +83,10 @@ async function waitForBackendPortClosed() {
   throw lastOpenError
 }
 
-export function backendService(app = 'app.main:app', extraArgs = [], extraEnv = {}) {
+export function backendService(app = 'app.main:app', extraArgs = [], extraEnv = {}, options = {}) {
   let child
   let closed
+  const startupTimeout = options.startupTimeout ?? 10_000
 
   async function startBackend() {
     child = spawn(python, [
@@ -98,7 +99,7 @@ export function backendService(app = 'app.main:app', extraArgs = [], extraEnv = 
     closed = new Promise(resolve => child.once('close', () => resolve(true)))
     let spawnFailed = false
     child.once('error', () => { spawnFailed = true })
-    const deadline = performance.now() + 10_000
+    const deadline = performance.now() + startupTimeout
     let lastError = 'no health response'
     while (performance.now() < deadline) {
       if (spawnFailed || child.exitCode !== null || child.signalCode !== null) {
@@ -113,7 +114,7 @@ export function backendService(app = 'app.main:app', extraArgs = [], extraEnv = 
       const wait = Math.min(100, deadline - performance.now())
       if (wait > 0) await delay(wait)
     }
-    throw new Error(`Backend readiness timed out after 10 seconds (last probe: ${lastError}).`)
+    throw new Error(`Backend readiness timed out after ${startupTimeout / 1000} seconds (last probe: ${lastError}).`)
   }
 
   async function stopBackend() {

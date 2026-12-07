@@ -1,12 +1,14 @@
 <script setup>
 import { ref } from 'vue'
 import CandleHistory from './components/CandleHistory.vue'
+import BacktestWorkstation from './components/BacktestWorkstation.vue'
 
 const pending = ref(false)
 const message = ref('')
 const status = ref(null)
 const payload = ref('')
 const replay = ref(false)
+const backtestOpen = ref(false)
 
 async function checkConnection() {
   if (pending.value) return
@@ -57,6 +59,10 @@ async function checkConnection() {
     <button class="mode-switch" type="button" @click="replay = !replay">
       {{ replay ? 'Back to market candles' : 'Open replay' }}
     </button>
+    <button class="mode-switch" type="button" :aria-expanded="backtestOpen" aria-controls="backtest-workstation" @click="backtestOpen = !backtestOpen">
+      {{ backtestOpen ? 'Close historical backtest' : 'Open historical backtest' }}
+    </button>
+    <BacktestWorkstation v-if="backtestOpen" />
     <CandleHistory v-if="replay" key="replay" replay />
     <CandleHistory v-else key="market" />
   </main>

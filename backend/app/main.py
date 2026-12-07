@@ -10,6 +10,8 @@ from typing import NotRequired, cast
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from starlette.datastructures import QueryParams
 
+from .backtest_routes import backtest_router
+from .backtest_store import BacktestStore, BacktestUnavailable
 from .candles import MINUTE
 from .configured_indicator_routes import configuration_router
 from .history import load_candles
@@ -86,6 +88,7 @@ def create_app(
     configuration_database_path: Path | None = None,
     paper_database_path: Path | None = None,
     paper_market_mode: str | None = None,
+    backtest_database_path: Path | None = None,
 ) -> FastAPI:
     paper_store = None
     if paper_database_path is not None:
@@ -111,6 +114,14 @@ def create_app(
             await feed.stop()
 
     application = FastAPI(title="Live Market Workstation", lifespan=lifespan)
+    backtest_store = None
+    if backtest_database_path is not None:
+        try:
+            backtest_store = BacktestStore(backtest_database_path, clock=clock)
+        except BacktestUnavailable:
+            pass
+    application.state.backtest_store = backtest_store
+    application.include_router(backtest_router(backtest_store))
     application.state.paper_streams = paper_streams
     if paper_database_path is not None:
         @application.middleware("http")
