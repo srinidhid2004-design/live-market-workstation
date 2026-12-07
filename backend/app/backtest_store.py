@@ -1,4 +1,4 @@
-"""Immutable constructed datasets and a separate simulated-backtest ledger.
+"""Immutable candle snapshots and a separate simulated-backtest ledger.
 
 Storage is enabled only for an explicit, existing, validated disposable v2 copy.
 This adapter never initializes/migrates storage or writes any manual account table.
@@ -192,14 +192,18 @@ def _percent(value):
         return ("-" if value < 0 and scaled else "") + text + "%"
 
 
-def validate_dataset(payload):
+def _validate_dataset(payload, *, historical=False):
     """Validate every fact and canonical identity before an import transaction."""
     if not isinstance(payload, Mapping) or set(payload) != HEAD_FIELDS:
         raise BacktestValidation("invalid_dataset")
     value = dict(payload)
     if any(type(value[key]) is not str for key in ("origin_type", "symbol", "interval", "requested_interval", "adjustment", "normalized_timezone")):
         raise BacktestValidation("invalid_dataset")
-    if value["origin_type"] != "constructed" or value["symbol"] != "AAPL":
+    expected_origin = "historical_yahoo" if historical else "constructed"
+    if value["origin_type"] != expected_origin or value["symbol"] != "AAPL":
+        raise BacktestValidation("unsupported_dataset")
+    if historical and (value["source_name"] != "yahoo_finance" or value["interval"] != "1d"
+            or value["adjustment"] != "unadjusted"):
         raise BacktestValidation("unsupported_dataset")
     if value["interval"] not in INTERVAL_MINUTES or value["requested_interval"] != value["interval"]:
         raise BacktestValidation("unsupported_interval")
@@ -220,6 +224,12 @@ def validate_dataset(payload):
     if value["requested_start_utc"] >= value["requested_end_utc"]:
         raise BacktestValidation("invalid_range")
     value["metadata"] = _metadata(value["metadata"])
+    if historical:
+        _uuid(value["metadata"].get("import_request_id"))
+        retrieved = _utc(value["metadata"].get("retrieved_at_utc"))
+        if (value["requested_start_utc"] != "2025-01-01T05:00:00.000000Z"
+                or value["requested_end_utc"] != "2026-01-01T05:00:00.000000Z"):
+            raise BacktestValidation("unsupported_range")
     if type(value["candles"]) is not list or not 1 <= len(value["candles"]) <= 10_000:
         raise BacktestValidation("invalid_candle_count")
     candles, previous_index, previous_stamp, previous_end = [], -1, None, None
@@ -237,6 +247,8 @@ def validate_dataset(payload):
         if stamp < value["requested_start_utc"] or end > value["requested_end_utc"]:
             raise BacktestValidation("candle_outside_range")
         if item["is_complete"] is not True:
+            raise BacktestValidation("incomplete_candle")
+        if historical and available > retrieved:
             raise BacktestValidation("incomplete_candle")
         prices = {key + "_dec": _decimal(item[key], positive=True) for key in ("open", "high", "low", "close")}
         exact = {key: parse_decimal(number) for key, number in prices.items()}
@@ -267,6 +279,11 @@ def validate_dataset(payload):
     value["provenance_hash"] = _hash({key: value[key] for key in HEAD_FIELDS - {"candles"}} | {
         "actual_start_utc": candles[0]["timestamp_utc"], "actual_end_utc": candles[-1]["end_time_utc"]})
     return value
+
+
+def validate_dataset(payload):
+    """The public raw-data importer accepts explicitly constructed facts only."""
+    return _validate_dataset(payload)
 
 
 class BacktestStore:
@@ -340,15 +357,47 @@ class BacktestStore:
         return result
 
     def import_dataset(self, payload):
-        value = validate_dataset(payload)
+        return self._import_dataset(validate_dataset(payload))
+
+    def import_historical(self, snapshot):
+        """Import an owned, normalized adapter envelope; this is not an HTTP API.
+
+        One immutable snapshot retains its stable request UUID on every retry.
+        Retrieval time is original provenance; import time is this server's clock.
+        """
+        from .historical_yahoo import HistoricalSnapshot
+        if type(snapshot) is not HistoricalSnapshot:
+            raise BacktestValidation("invalid_historical_snapshot")
+        payload = snapshot.payload
+        if not isinstance(payload, Mapping) or not isinstance(payload.get("metadata"), Mapping):
+            raise BacktestValidation("invalid_historical_snapshot")
+        metadata = dict(payload["metadata"])
+        if set(metadata) & {"import_request_id", "retrieved_at_utc"}:
+            raise BacktestValidation("invalid_historical_snapshot")
+        metadata.update(import_request_id=_uuid(snapshot.request_id), retrieved_at_utc=_utc(snapshot.retrieved_at_utc))
+        value = _validate_dataset({**payload, "metadata": metadata}, historical=True)
+        return self._import_dataset(value, retrieved_at_utc=metadata["retrieved_at_utc"])
+
+    def _import_dataset(self, value, *, retrieved_at_utc=None):
         with self._transaction("import") as db:
+            if value["origin_type"] == "historical_yahoo":
+                previous = db.execute("""SELECT dataset_id,content_hash,provenance_hash FROM historical_datasets
+                    WHERE origin_type='historical_yahoo' AND json_extract(metadata_json,'$.import_request_id')=?""",
+                    (value["metadata"]["import_request_id"],)).fetchall()
+                if len(previous) > 1:
+                    raise BacktestUnavailable()
+                if previous:
+                    if (previous[0]["content_hash"] != value["content_hash"]
+                            or previous[0]["provenance_hash"] != value["provenance_hash"]):
+                        raise BacktestConflict("import_request_conflict")
+                    return self._dataset(db, previous[0]["dataset_id"])
             row = db.execute("SELECT dataset_id FROM historical_datasets WHERE content_hash=? AND provenance_hash=?",
                 (value["content_hash"], value["provenance_hash"])).fetchone()
             if row is not None:
                 return self._dataset(db, row[0])
             fields = {key: value[key] for key in HEAD_FIELDS - {"candles", "metadata"}}
             fields.update(first_candle_utc=value["candles"][0]["timestamp_utc"], last_candle_utc=value["candles"][-1]["timestamp_utc"],
-                retrieved_at_utc=None, imported_at_utc=_now(self.clock), candle_count=len(value["candles"]),
+                retrieved_at_utc=retrieved_at_utc, imported_at_utc=_now(self.clock), candle_count=len(value["candles"]),
                 content_hash=value["content_hash"], provenance_hash=value["provenance_hash"], metadata_json=_json(value["metadata"]), recorded_prefix_id=None)
             names = list(fields)
             identity = db.execute("INSERT INTO historical_datasets (" + ",".join(names) + ") VALUES (" + ",".join("?" for _ in names) + ")", tuple(fields.values())).lastrowid
@@ -436,6 +485,11 @@ class BacktestStore:
                     numbers = {key: _fraction(row, key) for key in ("average_cost", "realized_pnl", "unrealized_pnl", "total_pnl", "drawdown")}
                     item.update({key: _exact(number) for key, number in numbers.items()})
                     item["chart_value"] = float(parse_decimal(row["equity_dec"]))
+                    if not 0 <= numbers["drawdown"] <= 1:
+                        raise BacktestUnavailable()
+                    item["chart_drawdown_value"] = float(numbers["drawdown"] * 100)
+                    if not math.isfinite(item["chart_drawdown_value"]):
+                        raise BacktestUnavailable()
                     item["display"] = {key: money_text(parse_decimal(row[key + "_dec"])) for key in ("cash", "market_value", "equity", "peak_equity")}
                     item["display"].update(average_cost=_number_text(numbers["average_cost"]),
                         drawdown=_percent(numbers["drawdown"] * 100),
@@ -497,7 +551,10 @@ class BacktestStore:
         payload["candles"] = [{key: (bool(row[key]) if key == "is_complete" else row[key]) for key in CANDLE_FIELDS - {"open", "high", "low", "close"}}
             | {key: row[key + "_dec"] for key in ("open", "high", "low", "close")} for row in rows]
         try:
-            verified = validate_dataset(payload)
+            historical = dataset["origin_type"] == "historical_yahoo"
+            verified = _validate_dataset(payload, historical=historical)
+            if historical and dataset["retrieved_at_utc"] != verified["metadata"]["retrieved_at_utc"]:
+                raise BacktestValidation()
         except BacktestValidation:
             raise BacktestUnavailable() from None
         if (verified["content_hash"] != content_hash or verified["provenance_hash"] != provenance_hash

@@ -1509,3 +1509,167 @@ frontend/tests/backtest.spec.js
 handoffs/current.md
 prompts/09j-part-4-2-backtesting.md
 ```
+
+## Prompt 09K - bounded historical snapshot and reproducibility
+
+The newest attachment, `Pasted text(20261207-030718).txt`, was read completely (374 lines/14,750 UTF-8 bytes), together with all required instructions, README, approved plan, design, verification/handoff, and Prompt 09J before editing. The [public prompt](../prompts/09k-part-4-2-historical-yahoo-backtest.md) changes only its one private absolute project path to a repository-root reference. Its 14,737 bytes have SHA-256 `64f05e0a44ea5d6b8b48fa0e444253d54a129f0369f4ded957daf38838d08abc`; the ignored verbatim original is `35d8e41a9f26b90cfb43c58b69d1b045e3c1cdbddcb4ef82c0e707525498beac`. A byte-level proof confirms every other byte, including the lack of a trailing newline, is preserved.
+
+### Preflight and protected boundaries
+
+Before tracked edits, feature local/tracking/actual remote matched `cc08a015290440e8a9139992b09abddcd85583bf` (`Add deterministic sequential SMA backtesting`); main's three refs matched `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f`. The branch, approved origin, clean worktree/empty index, no Git operation, and free ports passed. A no-lifespan production OpenAPI inspection confirmed 26 HTTP operations and the existing `/api/market-feed` and `/api/replay/stream` WebSockets. All 40 Python pins, 133 applicable npm lock entries and eight direct frontend pins matched installed versions. No dependency changed.
+
+The original recording opened read-only/immutable with `query_only=1`: schema 1, 226 observations/distinct fingerprints/maximum ID, integrity `ok`, no foreign-key violations or sidecars. Before/after SHA-256 remains `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8`. Ignored baselines captured 135 tracked files plus the original recording and 49 protected paths, including all prior prompt/data files and seven PNGs. Only generated disposable v1 sources/copies are migrated for offline tests; their originals are hashed before/after. The protected recording is neither written nor migrated. No historical evidence target was created after the real retrieval failed.
+
+### Original managed-shell retrieval - failed, no retry
+
+An exclusive single-use owned-process harness invoked installed yfinance 1.8.0 once. It used AAPL only, `start=2025-01-01`, exclusive `end=2026-01-01`, `interval=1d`, `prepost=False`, `actions=True`, `auto_adjust=False`, `back_adjust=False`, `repair=False`, `keepna=True`, `rounding=False`, `timeout=10`. Application/checkpoint retries were zero; a parent process enforced the separate 30-second total bound and closed its owned child. A project-local ignored cache was selected before ticker creation. Provider logs/raw payloads, cookies, crumbs, URLs and environment contents were not printed or saved as evidence.
+
+| Observed field | Result |
+| --- | --- |
+| Top-level history attempts / checkpoint retries | 1 / 0 |
+| Observable Session HTTP calls | 3 GET attempts |
+| Host categories | Finance 1; Yahoo support 2 |
+| HTTP responses / successful calls | 0 / 0 |
+| Failed calls / final local error category | 3 / `DNSError` |
+| Safe result code | `historical_retrieval_failed` |
+| Retrieval / full harness elapsed | 0.198 s / 5.366 s |
+| Owned child closed / protected hash unchanged | true / true |
+| Accepted real candles, actual range, content/provenance hashes | Unavailable; no accepted snapshot |
+| Real historical run and public 09K screenshot | Not created |
+
+Counts instrument Session request calls; lower-level DNS/internal redirects are not independently counted. At this preliminary checkpoint there was no second top-level call, retry, alternate range/symbol/provider, streaming WebSocket, broker or model request, and real historical receipt remained unverified. No manufactured or injected result substituted for the failure. The later separately authorized normal-PowerShell success is recorded in [Prompt 09K-B](#prompt-09k-b---successful-saved-yahoo-historical-evidence); it supersedes that unverified receipt status. Existing Part 4.1 live AAPL receipt and offline replay remain separate successful evidence.
+
+### Adapter, immutable import and UI
+
+The adapter validates daily labels against the existing XNAS/XNYS schedule, preserving source `America/New_York` and normalized UTC, literal requested dates versus actual session range, retrieval/library/action/gap metadata and canonical candle identities. Requested date boundaries normalize to local-midnight `05:00Z`; session open/close normalization handles holidays, DST and early closes. Duplicate/unordered/nonmidnight/non-session rows, invalid OHLC, non-finite or nonpositive prices and invalid volume fail safely. Missing bars remain gaps. Because installed yfinance sorts/deduplicates and zero-fills volume, the one-shot evidence path checks original quote timestamp order and retains only original timestamp/volume facts before conversion. Null remains unavailable and verified zero remains zero; absent original evidence makes a returned zero unavailable.
+
+Trusted `BacktestStore.import_historical(HistoricalSnapshot)` validates canonical hashes before persistence, binds stable UUID/retrieval provenance and server import UTC, atomically reuses exact snapshots and rejects conflicting facts/provenance without mutation. Public raw HTTP import remains constructed-only and cannot retrieve a provider. Existing tables, schemas, default startup and WebSockets are unchanged. Saved historical runs reuse the 09J event order and exact arithmetic. The additive HTTP equity display coordinate `chart_drawdown_value` is calculated on the server in percent units; exact stored drawdown and formatted percentages remain unchanged.
+
+The Vue panel labels historical snapshots, static/not-live state and injected fixtures explicitly. It displays requested/actual bounds, count, timezone, unadjusted policy, retrieval/library/action/gap evidence, fingerprints, settings, histories, terminal/open/flat outcomes and limitations. Separate labeled equity/drawdown panes and their accessible table consume server results. A reviewed listing-retirement edge could let a delayed pre-selection dataset page clear a newer selection; dataset/run listing controllers now retire on selection/settings changes alongside run/history generations. Deterministic tests force both historical-to-constructed and constructed-to-historical late delivery. No browser-side strategy/accounting calculation was introduced.
+
+### Independent offline fixture and verification
+
+The injected fixture uses 50 regular sessions with SMA 5/20, initial cash 10000, ten shares, zero fees/slippage, and no forced liquidation. The independently calculated upward signal is at ordinal candle 30, followed by buy ten at ordinal 31 open 113; downward signal at ordinal 42 closes ten at ordinal 43 open 89. Canonical imported indices are zero-based (signals 29/41, fills 30/42). Final cash/equity is 9760, flat, average cost unavailable, realized/total/absolute return -240, unrealized 0 and percentage return -2.4%. Initial equity participates in the peak; peak 10170 gives maximum drawdown 41/1017. These are deliberately constructed facts, not captured Yahoo values.
+
+The independent reference imports only standard-library modules and recomputes fresh prefix SMA sums and accounting with Fraction/Decimal. It audits raw SQLite read-only/query_only, every decision/information fingerprint/order/fill/equity/summary and dataset content/provenance identity, batch versus stepwise processing, future-only edits/appends, delayed-open eligibility, insufficient-cash rejection, initial-peak drawdown, final unfilled/open positions, restart and byte-identical identical import/run retries. A populated manual account/order/fill/P&L digest remains unchanged. Test socket/DNS guards assert zero external attempts.
+
+The focused Chrome/SQLite run independently matched all 50 decisions/equity points, 19 warm-up decisions, 37 wait actions, 11 hold actions, one buy, one close, two crossovers, two filled orders/fills, and zero final unfilled orders. Its injected dataset content hash is `268e73fe97cae1e0b62207e405cd1fbbf08a95dfb0e480f9c4cc6860bcb06744`; provenance hash is `4d78fe08f225951902dc0d9c78f1d32d9e6ee548a08e88100a023f8f64627ac8`. Its saved database hash `78e13c5d0c664a3babe4ad5c7801f18b196933cd1cb12fe1966e34e364d4523f` remained identical through request retries and backend restart; its generated v1 source stayed `18d144ee2a19743fa8d71cac38000f070d6179037ea15339fd73ccede3579302`. These hashes identify the disposable constructed fixture, not a Yahoo receipt or the protected Part 4.1 capture.
+
+Smallest relevant checks passed before complete discovery: 15 adapter tests, 38 historical/legacy store/route tests, and 12 independent-reference tests. Initial adapter drafting produced 13 passes/two fixture-construction errors because pandas inferred incompatible assignment dtypes; explicit object fixture columns fixed those errors. One expanded store run reached 35/36 because a new assertion was placed under the wrong test method and referenced `first` out of scope; correcting the test boundary produced the passing rerun. No production assertion was removed. A read-only shell probe also found `rg` unavailable and used native PowerShell/Python reads instead.
+
+Complete backend discovery passed **301 tests in 141.877 seconds** using the established process-local Windows polling-loop runner (`python -B frontend/.cache/run-backend-tests.py --timeout 300`). All frontend Node checks passed **101/101** with the required VM-modules flag; ESLint passed with zero warnings, `pip check` found no broken requirements, and the production build passed (33 modules). Non-failing notices included the installed exchange-calendar/pandas deprecation, asyncio slow-task diagnostics, Node VM warnings and Git line endings. Prior production-only npm audit remains historical **zero vulnerabilities**; no fresh registry/audit success is claimed and the later managed-shell DNS limitation remains accurate. Dependency declarations and locks are unchanged.
+
+The first focused browser command ran only the two new historical cases under a 120-second global bound and reported **two failed**. The first exceeded the new fixture's 20-second setup slot after its separately bounded create/readiness phases; Uvicorn reached exact healthy HTTP 200. The second correctly received a retired response but its harness waited for `Response.json()` even though the controller can reject a stale generation before parsing. AutoLoop cycle 1 changes only the new test harness: its setup slot is 35 seconds for the existing 15-second seed plus 15-second readiness phases and overhead; its body limit remains 45 seconds, and all earlier test limits are unchanged. An owned body copy and fetch-delivery acknowledgement replace the invalid JSON-consumption acknowledgement, preserving forced late delivery and all six dataset/run/equity cross-origin assertions without sleeps. The focused rerun passed **both tests in 1.4 minutes** (new bodies 28.7 and 17.7 seconds). It verified all exact reference values, both chart panes/table, restart, identical/conflicting retries, database/source/manual preservation, zero application errors, zero browser external requests and zero Python external attempts. Expected WebSocket-teardown `ECONNRESET` was non-failing. The complete suite remains a separate acceptance check.
+
+An earlier managed-shell offline fixture-probe tool call stalled and was aborted without a result; it made no browser/service launch. Subsequent inspection found no owned probe directory. Process command-line inspection through CIM was unavailable in this environment, so no process was terminated through an unverified PID/name/port. The first focused setup timeout left one owned disposable directory after releasing both ports. Its two regular generated databases were inspected read-only (zero observations, injected metadata only, no run), verified not to alias the protected recording, and removed by exact filename before removing the empty directory; no recursive deletion or manual process termination was used. Owned browser-service cleanup remains checked through child handles and actual port closure. No actual historical screenshot is produced from injected data.
+
+### Complete browser acceptance and review boundary
+
+With the focused correction frozen, the complete command was:
+
+```powershell
+npm.cmd --prefix .\frontend run test:connection -- --global-timeout=300000
+```
+
+It exited zero with **15 tests passed in 4.3 minutes**. No global-bound increase was needed. All 13 earlier tests remain unchanged and passed alongside the two new historical flows: health and intentional backend outage/recovery, recorded feed and upstream outage/recovery, timeframe/retired-socket rejection, confirmed SMA and saved range configuration, atomic execution, P&L/reset, constructed backtesting, and two-run read-only replay. The two-run replay matched independent close 105/volume 0 and preserved six rows and SHA-256 `824796bdb1735671dc73e27214e514829bc5500ab68627db2a250dc79778382a`. Browser application errors, routine browser external/provider requests and instrumented Python external attempts were zero. Expected intentional-outage HTTP 500/`ECONNREFUSED`, WebSocket teardown `ECONNRESET`, and Node color notices were non-failing.
+
+Final preservation and safety checks passed for exactly 16 changed files, 143 eligible files/136 text files, 39 Markdown files/181 local links and anchors, 58 Python/25 JavaScript syntax checks, 49 protected and 128 other unchanged baseline paths, 30 prior prompt-tree files, 22 foundation prompt/data blobs and all seven PNGs. The 12 source/test/public-prompt hashes are frozen after the browser-harness correction; subsequent changes are documentation only. The exact public prompt substitution, credentials/private-path/runtime/sidecar/generated/dependency/ignored-file scans, installed locks, empty index, unchanged refs, `git diff --check`, read-only original recording and memory-only 60-object schema-v2 signature all passed again. Independent final checks confirmed the same scope and preservation results. Get-NetTCPConnection and netstat found no listeners on ports 8000/5173; direct Node TCP probes returned `ECONNREFUSED` for both. All checkpoint-owned browser-service children completed cleanup, and no historical smoke/probe directory remains. Final local/tracking/actual GitHub feature remains `cc08a015290440e8a9139992b09abddcd85583bf`; main remains `4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f`. No staging, commit, push, merge, provider retry, protected migration, CI or final Part 4.2 submission work is performed.
+
+The review scope is:
+
+```text
+README.md
+backend/app/backtest_store.py
+backend/app/historical_yahoo.py
+backend/tests/historical_fixture.py
+backend/tests/historical_reference.py
+backend/tests/test_historical_reference.py
+backend/tests/test_historical_store.py
+backend/tests/test_historical_yahoo.py
+docs/design-pipeline.md
+docs/verification.md
+frontend/checks/backtest-view.test.js
+frontend/src/backtestView.js
+frontend/src/components/BacktestWorkstation.vue
+frontend/tests/historical-backtest.spec.js
+handoffs/current.md
+prompts/09k-part-4-2-historical-yahoo-backtest.md
+```
+
+### Prompt 09K-B - successful saved Yahoo historical evidence
+
+The [09K-B prompt](../prompts/09kb-finalize-historical-evidence.md) authorizes finalizing saved evidence only. No Yahoo, other provider, or external network request is made in this continuation. The original managed-shell DNS failure above remains preliminary history. The first normal-PowerShell 09K-A execution stopped at its closed-port preflight before reservation or provider access (`not_attempted`, top-level/provider counts 0/0); the additional authorization was still unused. The ignored script's corrected bounded probe explicitly inspects faulted tasks and accepts only `ConnectionRefused` as closed while retaining the mandatory listener inventory. The later separately authorized normal-PowerShell run succeeded. No further provider attempt is authorized or needed.
+
+#### Successful retrieval and immutable snapshot
+
+The saved sanitized `frontend/.cache/09ka-historical-evidence/summary.json` reports `outcome=verified`, `retrieval_outcome=accepted`, one top-level yfinance history operation, zero application retries, and **10.958 seconds** provider time within the 30-second overall bound. Four observable Session GET calls returned **three HTTP 200 and one HTTP 404** (finance category 3, Yahoo-support category 1). The summary's four succeeded calls mean four returned HTTP responses, including the 404; they do not mean four HTTP-success statuses. Lower-level redirects/DNS activity are not separately counted. There was no streaming subscription, alternate symbol/range/provider, broker, or model request.
+
+| Snapshot field | Observed saved value |
+| --- | --- |
+| Source / origin / dataset ID | `yahoo_finance` / `historical_yahoo` / `1` |
+| Symbol / interval / adjustment | AAPL / `1d` / unadjusted |
+| Requested date range | `2025-01-01` inclusive through `2026-01-01` exclusive |
+| Requested normalized UTC bounds | `2025-01-01T05:00:00.000000Z` through exclusive `2026-01-01T05:00:00.000000Z` |
+| First / last candle UTC | `2025-01-02T14:30:00.000000Z` / `2025-12-31T14:30:00.000000Z` |
+| Actual final session end UTC | `2025-12-31T21:00:00.000000Z` |
+| Expected / observed / missing sessions | 250 / 250 / 0 |
+| Source / normalized timezone | `America/New_York` / UTC |
+| Calendar requested / resolved / version | XNAS / XNYS / 4.13.2 |
+| Retrieval / server import UTC | `2026-12-07T06:34:59.691005Z` / `2026-12-07T06:35:04.899023Z` |
+| Library | yfinance 1.8.0 |
+| Actions / gaps / daily volume | Actions requested; four dividend records; no missing-bar synthesis or forward fill; vendor daily interval shares, null unavailable and verified zero preserved |
+
+Dividend metadata is `0.25` on 2025-02-10 and `0.26` on each of 2025-05-12, 2025-08-11 and 2025-11-10. The simulated account credits none of these dividends and makes no split adjustment to holdings. The request used `auto_adjust=False`, `back_adjust=False`, `actions=True`, `prepost=False`, `repair=False`, `rounding=False`, `keepna=True`, and per-request timeout 10 seconds. The immutable snapshot is static, not live, and may include later vendor corrections; it does not reconstruct point-in-time historical receipt.
+
+| Saved identity | SHA-256 |
+| --- | --- |
+| Saved sanitized summary | `51c1656ec5699638530137d5011fc372b1b72c90cc8be6ba0ea6a8080380e9f2` |
+| Dataset content | `51d7a6405af9ba21de6577ee095680712e07277e5353a1e8004703e92c17fef4` |
+| Dataset provenance | `8ce3218495ab3f9b1ac92c7b5fd1acdb081665a0ee48b3f10dfe2d0c109a6fdc` |
+| Dataset rows | `1299ddfae6c70b8999784ce9e85af8f9769f4df5793ab94dbc3c7d96bd851161` |
+| Evidence database | `82bb13ac528f3e8e8b4ad3231f6ae7f7647abcc89ddc245e2189e1527f2f7a0c` |
+| Run request | `9300681643481bc7533de262bae4e94400d14952274fbefaf4731c4116fae508` |
+| Run settings | `1f651b967cf3f7a90dc08093f86c4323991a064dc50e276ceebda6f0e4291023` |
+| Complete run evidence | `a4682c533f460e56d4ca8d698ae6713c5c66c3d35ff972942db3a03ade609a63` |
+| Empty isolated manual ledger | `36dca0996f51381455806fd9cd874fb99f0c168545ef85ffc79895477a80d887` |
+
+#### Exact saved run and independent result
+
+Completed run `1` uses SMA **5/20**, initial cash **10000 USD**, entry size **10 whole shares**, zero fees/slippage, long-only/no borrowing/shorting, and no forced liquidation. The existing server processor fills a prior eligible pending order at a later candle open, marks equity at close, advances confirmed prefix-only SMA, then submits any next order. The saved results have 250 decisions and 250 equity points, 17 crossovers (up 8/down 9), 19 warm-up decisions, 214 no-crossover decisions, actions buy 8/close 8/hold 129/wait 105, 16 orders/16 fills, and zero rejected or final unfilled orders.
+
+| Terminal metric | Exact saved result | Display |
+| --- | --- | --- |
+| Cash / equity | `9733.0000305175778` (`48665000152587889/5000000000000`) | `9733.00` |
+| Shares / average cost | 0 / null; final position flat | `0` / `Unavailable` |
+| Realized / total / absolute P&L | `-1334999847412111/5000000000000` | `-267.00` |
+| Unrealized P&L | 0 | `0.00` |
+| Percentage return | `-1334999847412111/500000000000000` percent | `-2.669999694824222%` (approximately -2.67%) |
+| Maximum drawdown | `6820001220703127/101019000244140624` | `6.751206%` |
+
+The independently written standard-library Fraction/SQLite processor was rerun against the actual saved rows read-only and matches all 250 decisions, 250 close-equity points, 16 orders/16 fills, terminal accounting and maximum drawdown exactly. Canonical dataset content/provenance, candle fingerprints, dataset-row, request/settings and complete run-evidence hashes match independently. Normalized saved OHLC/volume facts equal the stored candles; stored provenance matches the normalized snapshot plus the existing importer's request-ID/retrieval-time envelope. A preliminary audit assertion was corrected to include that legitimate envelope, with no application change. The negative result is recorded without a profitability requirement. Returns exclude dividend credits, split-adjusted holdings, fees, slippage, spread, latency, liquidity constraints, taxes and market impact; they are simulated and provide neither financial advice nor evidence of future profitability.
+
+The saved normal-PowerShell restart evidence reports a fresh service process, identical dataset retry and identical run retry returning the same identities, with the evidence database SHA-256 unchanged before/after at `82bb13ac528f3e8e8b4ad3231f6ae7f7647abcc89ddc245e2189e1527f2f7a0c`. The explicit ignored evidence database is schema 2, integrity `ok`, zero foreign-key violations and zero sidecars, with one dataset/250 candles, one run/250 decisions/250 equity points/16 orders/16 fills. Observations, configurations and every manual-account/position/order/fill/P&L table are empty. This evidence is separate from the injected 50-session fixture (equity 9760, P&L -240) and the constructed eleven-candle 09J case (equity 948, P&L -52).
+
+The protected Part 4.1 original was checked read-only/immutable with `query_only=1`: schema 1, 226 observations, integrity `ok`, zero FK violations/sidecars and unchanged before/after SHA-256 `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8`. Neither this original nor the accepted evidence database is migrated or rewritten in 09K-B. Runtime databases/provider cache remain ignored and untracked; raw provider content is not copied into public evidence.
+
+#### Saved historical browser display and final checks
+
+The focused actual saved-historical display **passed in installed Chrome in 24.762 seconds**. It used the production ASGI application reading the explicit saved database read-only and actual static production-built Vue assets over Playwright-routed local transport. These were actual saved server responses, not reconstructed data or browser-side strategy/accounting results. This focused routed display is distinct from a direct Chrome HTTP-navigation pass; the separate direct-service preliminary outcomes below remain recorded honestly.
+
+The UI selected saved dataset 1/run 1 without an import, new run, retry or write. It verified **Yahoo Finance historical snapshot**, **Static snapshot — not live**, **Historical backtest — simulated**, AAPL/1d, unadjusted prices, requested/actual bounds/count/timezones, retrieval/library/content/provenance evidence, four uncredited dividends, SMA 5/20, initial USD 10000, entry size 10, the 16-order/16-fill result, final equity `9733.00`, P&L `-267.00`, return `-2.669999694824222%`, maximum drawdown `6.751206%`, flat state, and explicit non-advice/future-profitability limitations. The injected-fixture label was absent. All visible cells for **250 equity points, 250 decisions, 16 orders and 16 fills** matched saved server GET results exactly. The canvas rendered, and source inspection confirms its equity/drawdown coordinates consume server-returned fields; Vue renders those values without strategy/accounting calculations. Browser application errors, browser external requests and writes were **0**; instrumented Python external attempts, HTTP writes and SQLite file-write attempts were **0**, with provider disabled and one disposable in-memory schema validation.
+
+The [actual saved-Yahoo screenshot](evidence/09k-historical-yahoo-backtest.png) is **1440 × 2336**, **226,629 bytes**, SHA-256 `374cbee8582d578b80383bd232c343c676e29e7ca09ded7ac0362776a6b1604e`. Visual inspection confirmed readable continuous actual UI, correct static/historical/simulation labels, provenance, curves/settings and the negative result, with no private path, credential, cookie, raw provider payload or sensitive metadata. The image was captured from the application without editing, reconstruction or compositing; prior evidence PNGs are unchanged.
+
+The preliminary direct-service saved-browser launcher was first blocked by Windows script execution policy before its workflow ran. A rerun used a process-only execution-policy override, with no machine-policy change. That attempt ended at bounded local HTTP readiness after **27.864 seconds**, so it establishes no browser pass. The ignored read-only guard had also rejected the disposable `sqlite3.connect(':memory:')` used to compare the approved schema signature, causing the saved store to report unavailable. Only the ignored wrapper was corrected to allow that exact in-memory validation; evidence/protected file connections remain read-only. A factory smoke check then enabled saved run 1 at equity `9733.00`, with one memory-schema validation, provider disabled, unchanged database hashes, and zero external, HTTP-write, or SQLite-file-write attempts. No application/test behavior changed.
+
+The second direct-service attempt reached healthy backend/Vite readiness and read the saved server results through Node HTTP, but installed Chrome timed out during its 15-second navigation to the local frontend before dataset/run selection. The attempt ended after **76.323 seconds**, with zero application errors, external requests or write attempts, and is not a focused browser pass. Both attempts verified owned-process cleanup and initial/final TCP `ConnectionRefused` on ports 8000/5173, with both database hashes unchanged. The Windows listener-inventory API returned `AccessDenied`, so an unrestricted listener-inventory pass is not claimed. No provider operation was attempted. The successful production-ASGI/static-Vue routed Chrome check above supplies the focused saved-result evidence without claiming complete direct HTTP browser acceptance.
+
+The successful owned ASGI/browser runner completed in **52.575 seconds** and verified job/process cleanup. Its Python bridge exited zero and closed, all owned browser children were stopped, and final direct TCP checks returned `ConnectionRefused` for ports 8000 and 5173. The .NET listener-inventory API remained blocked with `AccessDenied`; a separate CIM positive-control inventory check was also unavailable and could not observe its own listener. That control stopped only its owned listener and closed its job, followed by another successful direct TCP refusal check on both ports. No unrestricted OS listener-inventory pass is claimed. Evidence database SHA-256 after display remains `82bb13ac528f3e8e8b4ad3231f6ae7f7647abcc89ddc245e2189e1527f2f7a0c`; protected original remains `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8`. The ignored evidence database stays untracked. Zero additional provider operations occurred.
+
+Fresh non-browser checks passed: **101 frontend checks** (2.105 seconds), `pip check` with no broken requirements, syntax for **58 Python/25 JavaScript files**, zero-warning ESLint, and the **33-module production build** (14.40 seconds). No Python bytecode was generated. Initial verification command launches briefly returned an exec-server transport-disconnection error; successful bounded reruns produced these observed results. The independent saved-data audit used `mode=ro`, `immutable=1`, `query_only=1` and an audit guard, recording zero socket attempts. Saved restart/idempotency claims are validated from existing accepted evidence rather than rerunning a write operation.
+
+The preceding complete offline acceptance remains **301 backend tests in 141.877 seconds**, **101 frontend checks**, and **15 Playwright tests in 4.3 minutes** under the existing 300-second global bound. No application/test behavior is changed for this evidence-only continuation, so that full suite is not rerun unnecessarily. Existing two market/replay WebSocket contracts and 26 HTTP operations remain unchanged. The prior zero-vulnerability production-only audit is retained as historical evidence; no fresh network audit is attempted and its managed-shell DNS limitation remains accurate. This checkpoint stops for review before staging, commit, push, merge, CI, Part 4.2 final report/video, or Canvas work.
+
+The final offline audit passed for the exact **18-file review scope**: 145 eligible files, 137 text files, 40 Markdown files and 194 local links/anchors; 139 of the 143 previously reviewed raw-file/Git-blob pins preserved, with only the four approved documents allowed to change; 49 protected paths including 30 prior prompt-tree files, 128 unrelated baseline paths, 22 instructor/foundation blobs and all 12 frozen 09K source/test/public-prompt identities preserved. All eight PNGs passed signature, CRC, dimensions, final-chunk/trailing-byte and metadata checks; the new image contains no text or EXIF metadata. Credential, private-path, runtime/sidecar, generated-output, dependency-directory, ignored-file and candidate-content scans passed. Installed locks still match 40 Python pins, eight direct frontend pins and 133 applicable npm packages. The 60-object disposable schema-v2 signature, 26 HTTP operations/two WebSockets, 58 Python/25 JavaScript syntax files, read-only database evidence, empty index, unchanged local/tracking feature/main refs and `git diff --check` passed. No actual remote ref was queried in this network-free continuation.
+
+Three preliminary final-audit helper refusals were Windows compatibility checks, not application failures: Python's subprocess audit event supplied a native command-line string, the standard-library OS-version lookup used the fixed trusted `System32/cmd.exe /c ver` command, and filesystem-relative paths used backslashes while Git returned forward slashes. Only the ignored checker was corrected to parse native arguments, permit that exact local version command and compare canonical path separators. All security/preservation assertions remained enabled, and the complete corrected audit passed. The earlier documentation-write transport disconnection did not change source or recorded data.

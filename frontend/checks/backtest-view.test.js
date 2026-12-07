@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { backtestDisplay, backtestExact, createBacktestRequests, defaultBacktestSettings, validateBacktestSettings } from '../src/backtestView.js'
+import { backtestCurvePoints, backtestDatasetEvidence, backtestDisplay, backtestExact, createBacktestRequests, defaultBacktestSettings, validateBacktestSettings } from '../src/backtestView.js'
 
 const hash = 'a'.repeat(64)
 const provenance = 'b'.repeat(64)
@@ -290,4 +290,206 @@ test('unmount aborts readers and prevents late publication', async () => {
   held.resolve(response({ items: [dataset], next_cursor: null }))
   await loading
   assert.equal(view.states.length, count)
+})
+
+const historicalDataset = { ...dataset, dataset_id: '3', origin_type: 'historical_yahoo', source_name: 'yahoo_finance',
+  interval: '1d', requested_interval: '1d', adjustment: 'unadjusted', source_timezone: 'America/New_York', normalized_timezone: 'UTC',
+  requested_start_utc: '2025-01-01T00:00:00.000000Z', requested_end_utc: '2026-01-01T00:00:00.000000Z',
+  actual_start_utc: '2025-01-02T14:30:00.000000Z', actual_end_utc: '2025-01-17T21:00:00.000000Z',
+  retrieved_at_utc: '2026-12-06T20:00:00.000000Z', imported_at_utc: '2026-12-06T20:01:00.000000Z',
+  metadata: { injected_fixture: true, library_version: '1.8.0', actions_columns_present: ['Dividends', 'Stock Splits'],
+    corporate_actions: [], corporate_action_policy: 'No dividend credits or split-adjusted holdings',
+    missing_bar_policy: 'Keep gaps; no synthetic candles', missing_sessions: [],
+    snapshot_limitation: 'Later vendor corrections may be present; not historical receipt reconstruction',
+    volume_policy: 'Vendor daily interval shares; unknown volume remains unavailable and known zero remains zero' } }
+const historicalSaved = { ...saved, run_id: '3', dataset: historicalDataset }
+
+function mixedRoutes(override = () => undefined) {
+  return async (url, options = {}) => {
+    const parsed = new URL(url, 'http://local')
+    const value = await override(url, options, parsed)
+    if (value !== undefined) return value
+    if (parsed.pathname === '/api/backtests/datasets') return response({ items: [dataset, historicalDataset], next_cursor: null })
+    if (parsed.pathname === '/api/backtests' && options.method === 'POST') return response(JSON.parse(options.body).dataset_id === '3' ? historicalSaved : saved, 201)
+    if (parsed.pathname === '/api/backtests') return response({ items: [parsed.searchParams.get('dataset_id') === '3' ? historicalSaved : saved], next_cursor: null })
+    if (parsed.pathname === '/api/backtests/1') return response(saved)
+    if (parsed.pathname === '/api/backtests/3') return response(historicalSaved)
+    const match = parsed.pathname.match(/^\/api\/backtests\/(1|3)\/(equity|decisions|orders|fills)$/)
+    if (match) {
+      const [runId, kind] = match.slice(1)
+      const row = { run_id: runId, dataset_id: runId, candle_index: 0,
+        decision_id: '1', order_id: '1', fill_id: '1', display: { equity: runId === '3' ? '10500.00' : '948.00' } }
+      return response({ run_id: runId, items: [row], next_cursor: kind === 'equity' ? '0' : null })
+    }
+    throw new Error('Unexpected injected-fixture test request')
+  }
+}
+
+test('historical provenance labels preserve the static/injected distinction and server metadata', () => {
+  const evidence = backtestDatasetEvidence(historicalDataset)
+  assert.equal(evidence.origin, 'Yahoo Finance historical snapshot')
+  assert.equal(evidence.state, 'Static snapshot \u2014 not live')
+  assert.equal(evidence.injectedFixture, true)
+  assert.equal(evidence.libraryVersion, '1.8.0')
+  assert.equal(evidence.corporateActionFields, 'Dividends, Stock Splits')
+  assert.equal(evidence.corporateActionCount, '0')
+  assert.equal(evidence.corporateActionPolicy, historicalDataset.metadata.corporate_action_policy)
+  assert.equal(evidence.missingBarPolicy, historicalDataset.metadata.missing_bar_policy)
+  assert.equal(evidence.missingSessions, 'None')
+  assert.equal(evidence.snapshotLimitation, historicalDataset.metadata.snapshot_limitation)
+  assert.equal(evidence.volumePolicy, historicalDataset.metadata.volume_policy)
+  assert.equal(backtestDatasetEvidence({ ...historicalDataset, metadata: {} }).libraryVersion, 'Unavailable')
+  assert.equal(backtestDatasetEvidence({ ...historicalDataset, metadata: {} }).injectedFixture, false)
+  assert.equal(backtestDatasetEvidence(dataset).origin, 'Constructed')
+  assert.equal(backtestDatasetEvidence(dataset).historical, false)
+})
+
+test('mixed saved datasets accept only the bounded historical Yahoo identity', async () => {
+  const view = client(mixedRoutes())
+  assert.equal(await view.loadDatasets(), true)
+  assert.deepEqual(view.state().datasets.map(row => row.origin_type), ['constructed', 'historical_yahoo'])
+  await view.selectDataset('3')
+  await view.selectRun('3')
+  assert.deepEqual(view.state().run.summary, historicalSaved.summary)
+  for (const changed of [{ source_name: 'other_provider' }, { interval: '1m' }, { requested_interval: '1m' }, { adjustment: 'adjusted' }, { normalized_timezone: 'America/New_York' }, { origin_type: 'live' }]) {
+    const invalid = client(async () => response({ items: [{ ...historicalDataset, ...changed }], next_cursor: null }))
+    assert.equal(await invalid.loadDatasets(), false)
+    assert.deepEqual(invalid.state().datasets, [])
+  }
+})
+
+test('a constructed run cannot be relabeled as the active historical origin even with matching IDs and hashes', async () => {
+  const view = client(mixedRoutes(url => url === '/api/backtests/3'
+    ? response({ ...historicalSaved, dataset: { ...historicalDataset, origin_type: 'constructed' } }) : undefined))
+  await view.loadDatasets()
+  await view.selectDataset('3')
+  assert.equal(await view.selectRun('3'), false)
+  assert.equal(view.state().run, null)
+  assert.match(view.state().notice, /could not be loaded/)
+})
+
+test('delayed run responses retire across historical and constructed selections in both directions', async () => {
+  for (const [sourceId, targetId] of [['3', '1'], ['1', '3']]) {
+    const held = deferred()
+    let signal
+    const sourceRun = sourceId === '3' ? historicalSaved : saved
+    const view = client(mixedRoutes((url, options) => {
+      if (url === `/api/backtests/${sourceId}`) { signal = options.signal; return held.promise }
+    }))
+    await view.loadDatasets()
+    await view.selectDataset(sourceId)
+    const old = view.selectRun(sourceId)
+    await view.selectDataset(targetId)
+    await view.selectRun(targetId)
+    assert.equal(signal.aborted, true)
+    held.resolve(response(sourceRun))
+    await old
+    assert.equal(view.state().dataset.dataset_id, targetId)
+    assert.equal(view.state().run.run_id, targetId)
+    assert.equal(view.state().run.dataset.origin_type, targetId === '3' ? 'historical_yahoo' : 'constructed')
+    assert.ok(view.state().pages.equity.every(row => row.run_id === targetId))
+  }
+})
+
+test('retired history pagination cannot cross either historical/constructed dataset boundary', async () => {
+  for (const [sourceId, targetId] of [['3', '1'], ['1', '3']]) {
+    const held = deferred()
+    let signal
+    const view = client(mixedRoutes((url, options, parsed) => {
+      if (parsed.pathname === `/api/backtests/${sourceId}/equity` && parsed.searchParams.get('cursor') === '0') {
+        signal = options.signal
+        return held.promise
+      }
+    }))
+    await view.loadDatasets()
+    await view.selectDataset(sourceId)
+    await view.selectRun(sourceId)
+    const old = view.loadPage('equity', true)
+    await view.selectDataset(targetId)
+    await view.selectRun(targetId)
+    assert.equal(signal.aborted, true)
+    held.resolve(response({ run_id: sourceId, items: [{ run_id: sourceId, dataset_id: sourceId, candle_index: 1 }], next_cursor: null }))
+    await old
+    assert.equal(view.state().run.run_id, targetId)
+    assert.equal(view.state().pages.equity.length, 1)
+    assert.equal(view.state().pages.equity[0].run_id, targetId)
+    assert.equal(view.state().pages.equity[0].candle_index, 0)
+  }
+})
+
+test('historical settings changes retire delayed writes without replacing server-owned results', async () => {
+  const held = deferred()
+  let signal
+  const view = client(mixedRoutes((url, options) => {
+    if (options.method === 'POST') { signal = options.signal; return held.promise }
+  }))
+  await view.loadDatasets()
+  await view.selectDataset('3')
+  const old = view.run(draft)
+  view.settingsChanged()
+  assert.equal(signal.aborted, true)
+  held.resolve(response(historicalSaved, 201))
+  await old
+  assert.equal(view.state().dataset.origin_type, 'historical_yahoo')
+  assert.equal(view.state().run, null)
+  assert.deepEqual(view.state().pages.equity, [])
+  assert.match(view.state().notice, /Settings changed/)
+})
+
+test('a dataset page started before a cross-origin selection cannot clear the current cached selection', async () => {
+  for (const [sourceId, targetId] of [['3', '1'], ['1', '3']]) {
+    const held = deferred()
+    let signal
+    let listings = 0
+    const view = client(mixedRoutes((url, options, parsed) => {
+      if (parsed.pathname === '/api/backtests/datasets' && ++listings > 1) { signal = options.signal; return held.promise }
+    }))
+    await view.loadDatasets()
+    await view.selectDataset(sourceId)
+    const old = view.loadDatasets()
+    await view.selectDataset(targetId)
+    await view.selectRun(targetId)
+    assert.equal(signal.aborted, true)
+    held.resolve(response({ items: [sourceId === '3' ? historicalDataset : dataset], next_cursor: null }))
+    await old
+    assert.equal(view.state().dataset.dataset_id, targetId)
+    assert.equal(view.state().run.run_id, targetId)
+    assert.equal(view.state().datasets.length, 2)
+    assert.equal(view.state().listing, false)
+  }
+})
+
+test('changing historical settings retires saved-run listings as well as result readers', async () => {
+  const held = deferred()
+  let listings = 0
+  let signal
+  const view = client(mixedRoutes((url, options, parsed) => {
+    if (parsed.pathname === '/api/backtests' && options.method !== 'POST' && ++listings > 1) { signal = options.signal; return held.promise }
+  }))
+  await view.loadDatasets()
+  await view.selectDataset('3')
+  const old = view.loadRuns()
+  view.settingsChanged()
+  assert.equal(signal.aborted, true)
+  held.resolve(response({ items: [{ ...historicalSaved, run_id: '4' }], next_cursor: null }))
+  await old
+  assert.deepEqual(view.state().runs.map(row => row.run_id), ['3'])
+  assert.equal(view.state().run, null)
+  assert.match(view.state().notice, /Settings changed/)
+})
+
+test('equity/drawdown curves render server-owned coordinates without deriving financial ratios', () => {
+  const rows = [
+    { valuation_time_utc: '2025-01-02T21:00:00Z', chart_value: 1000, chart_drawdown_value: 0 },
+    { valuation_time_utc: '2025-01-03T21:00:00Z', chart_value: 948, chart_drawdown_value: 7.421875 },
+  ]
+  const points = backtestCurvePoints(rows)
+  assert.deepEqual(points.equity, rows.map(row => ({ time: Date.parse(row.valuation_time_utc) / 1000, value: row.chart_value })))
+  assert.deepEqual(points.drawdown, rows.map(row => ({ time: Date.parse(row.valuation_time_utc) / 1000, value: row.chart_drawdown_value })))
+  assert.deepEqual(backtestCurvePoints([]), { equity: [], drawdown: [] })
+  for (const changed of [{ chart_value: NaN }, { chart_drawdown_value: null }, { chart_drawdown_value: '7.421875' }, { chart_drawdown_value: Infinity }, { valuation_time_utc: 'invalid' }]) {
+    assert.throws(() => backtestCurvePoints([{ ...rows[0], ...changed }]), /Curve data unavailable/)
+  }
+  assert.throws(() => backtestCurvePoints([rows[1], rows[0]]), /Curve data unavailable/)
+  assert.throws(() => backtestCurvePoints([rows[0], rows[0]]), /Curve data unavailable/)
 })

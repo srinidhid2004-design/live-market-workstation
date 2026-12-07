@@ -46,6 +46,38 @@ export function backtestExact(row, field) {
   return denominator === '1' ? numerator : `${numerator}/${denominator}`
 }
 
+export function backtestDatasetEvidence(dataset) {
+  const historical = dataset?.origin_type === 'historical_yahoo'
+  const metadata = dataset?.metadata ?? {}
+  return {
+    historical,
+    origin: historical ? 'Yahoo Finance historical snapshot' : 'Constructed',
+    state: historical ? 'Static snapshot \u2014 not live' : 'Constructed test data',
+    injectedFixture: historical && metadata.injected_fixture === true,
+    libraryVersion: backtestDisplay(metadata.library_version),
+    corporateActionPolicy: backtestDisplay(metadata.corporate_action_policy),
+    corporateActionFields: Array.isArray(metadata.actions_columns_present) ? metadata.actions_columns_present.join(', ') || 'None returned' : 'Unavailable',
+    corporateActionCount: Array.isArray(metadata.corporate_actions) ? String(metadata.corporate_actions.length) : 'Unavailable',
+    missingBarPolicy: backtestDisplay(metadata.missing_bar_policy),
+    missingSessions: Array.isArray(metadata.missing_sessions) ? metadata.missing_sessions.join(', ') || 'None' : 'Unavailable',
+    snapshotLimitation: backtestDisplay(metadata.snapshot_limitation),
+    volumePolicy: backtestDisplay(metadata.volume_policy),
+  }
+}
+
+export function backtestCurvePoints(rows) {
+  const equity = []
+  const drawdown = []
+  for (const row of rows) {
+    const time = Date.parse(row.valuation_time_utc) / 1000
+    if (!Number.isFinite(time) || !Number.isFinite(row.chart_value) || !Number.isFinite(row.chart_drawdown_value)
+      || (equity.length && time <= equity.at(-1).time)) throw new Error('Curve data unavailable')
+    equity.push({ time, value: row.chart_value })
+    drawdown.push({ time, value: row.chart_drawdown_value })
+  }
+  return { equity, drawdown }
+}
+
 export function initialBacktestView() {
   return { available: null, datasets: [], datasetCursor: null, dataset: null,
     runs: [], runCursor: null, selectedRunId: '', run: null,
@@ -56,16 +88,20 @@ export function initialBacktestView() {
 }
 
 function validDataset(dataset) {
-  return dataset && opaqueId(dataset.dataset_id) && dataset.origin_type === 'constructed'
+  const valid = dataset && opaqueId(dataset.dataset_id)
     && dataset.symbol === 'AAPL' && ['1m', '5m', '15m', '1h', '1d'].includes(dataset.interval)
     && typeof dataset.source_name === 'string' && Number.isInteger(dataset.candle_count)
     && dataset.candle_count >= 1 && dataset.candle_count <= 10000
     && hashPattern.test(dataset.content_hash) && hashPattern.test(dataset.provenance_hash)
+  return valid && (dataset.origin_type === 'constructed'
+    || (dataset.origin_type === 'historical_yahoo' && dataset.source_name === 'yahoo_finance'
+      && dataset.interval === '1d' && dataset.requested_interval === '1d'
+      && dataset.adjustment === 'unadjusted' && dataset.normalized_timezone === 'UTC'))
 }
 
 function sameDataset(left, right) {
   return validDataset(left) && validDataset(right)
-    && ['dataset_id', 'content_hash', 'provenance_hash', 'source_name', 'symbol', 'interval'].every(key => left[key] === right[key])
+    && ['dataset_id', 'origin_type', 'content_hash', 'provenance_hash', 'source_name', 'symbol', 'interval'].every(key => left[key] === right[key])
 }
 
 function matchingSettings(settings, payload) {
@@ -108,12 +144,14 @@ export function createBacktestRequests({ fetcher = globalThis.fetch, receive = (
   function options(value, extra = {}) {
     return { cache: 'no-store', ...extra, signal: AbortSignal.any([value.signal, AbortSignal.timeout(30000)]) }
   }
-  function retireRun(notice = '') {
+  function retireRun(notice = '', preserveDatasetListing = false) {
     generation += 1
+    if (!preserveDatasetListing) datasetListing?.abort()
+    runListing?.abort()
     for (const item of running) item.abort()
     running.clear()
     emit({ selectedRunId: '', run: null, pages: initialBacktestView().pages, cursors: initialBacktestView().cursors,
-      pageBusy: {}, pageNotices: {}, reading: false, writing: false, unresolved: null, notice })
+      pageBusy: {}, pageNotices: {}, reading: false, writing: false, listing: false, unresolved: null, notice })
   }
 
   async function loadDatasets(more = false) {
@@ -137,7 +175,7 @@ export function createBacktestRequests({ fetcher = globalThis.fetch, receive = (
       const datasets = more ? [...state.datasets, ...body.items] : body.items
       if (new Set(datasets.map(row => row.dataset_id)).size !== datasets.length) throw new Error('Duplicate dataset')
       if (state.dataset && !datasets.some(row => sameDataset(row, state.dataset))) {
-        retireRun('The saved dataset selection changed. Select a dataset again.')
+        retireRun('The saved dataset selection changed. Select a dataset again.', true)
         emit({ dataset: null, runs: [], runCursor: null })
       }
       emit({ available: true, datasets, datasetCursor: body.next_cursor,

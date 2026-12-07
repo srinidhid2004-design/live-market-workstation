@@ -1,8 +1,8 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { createChart, LineSeries } from 'lightweight-charts'
+import { createChart, LineSeries, LineStyle } from 'lightweight-charts'
 import {
-  backtestDisplay, backtestExact, backtestLabel, backtestPages, createBacktestRequests,
+  backtestCurvePoints, backtestDatasetEvidence, backtestDisplay, backtestExact, backtestLabel, backtestPages, createBacktestRequests,
   defaultBacktestSettings, initialBacktestView, validateBacktestSettings,
 } from '../backtestView.js'
 
@@ -15,6 +15,7 @@ const client = createBacktestRequests({ receive: state => { view.value = state }
 let active = true
 let chart
 let series
+let drawdownSeries
 let observer
 const summary = computed(() => view.value.run?.summary)
 const counts = computed(() => view.value.run?.counts ?? {})
@@ -22,6 +23,7 @@ const titles = { equity: 'Simulated backtest equity and drawdown', decisions: 'S
 const amount = key => backtestDisplay(summary.value?.display?.[key])
 const rowAmount = (row, key) => backtestDisplay(row.display?.[key] ?? row[`${key}_dec`])
 const settings = computed(() => view.value.run?.settings)
+const datasetEvidence = computed(() => backtestDatasetEvidence(view.value.dataset))
 const inputLabels = { short_window: 'Short SMA window', long_window: 'Long SMA window', initial_cash: 'Starting cash (USD)', entry_quantity: 'Entry quantity (whole shares)' }
 const statuses = { running: 'Running', completed: 'Completed', failed: 'Failed' }
 
@@ -37,23 +39,25 @@ async function drawEquity() {
   const runId = view.value.run?.run_id
   await nextTick()
   if (!active || view.value.run?.run_id !== runId || !chartHost.value) return
-  const points = view.value.pages.equity.map(row => ({ time: Date.parse(row.valuation_time_utc) / 1000, value: row.chart_value }))
-  if (!points.length) { series?.setData([]); return }
   try {
-    if (points.some((point, index) => !Number.isFinite(point.time) || !Number.isFinite(point.value) || (index > 0 && point.time <= points[index - 1].time))) throw new Error('Curve data unavailable')
+    const points = backtestCurvePoints(view.value.pages.equity)
+    if (!points.equity.length) { series?.setData([]); drawdownSeries?.setData([]); chartNotice.value = ''; return }
     if (!chart) {
-      chart = createChart(chartHost.value, { width: chartHost.value.clientWidth || 800, height: 250,
+      chart = createChart(chartHost.value, { width: chartHost.value.clientWidth || 800, height: 350,
         layout: { background: { color: '#ffffff' }, textColor: '#142d30' },
         timeScale: { timeVisible: true, secondsVisible: false } })
       series = chart.addSeries(LineSeries, { color: '#14595b', lineWidth: 3, priceFormat: { type: 'price', precision: 2, minMove: 0.01 } })
+      drawdownSeries = chart.addSeries(LineSeries, { color: '#884422', lineWidth: 2, lineStyle: LineStyle.Dashed,
+        priceFormat: { type: 'percent', precision: 6, minMove: 0.000001 } }, 1)
       observer = new ResizeObserver(entries => { if (chart && entries[0]) chart.applyOptions({ width: entries[0].contentRect.width }) })
       observer.observe(chartHost.value)
     }
-    series.setData(points)
+    series.setData(points.equity)
+    drawdownSeries.setData(points.drawdown)
     chart.timeScale().fitContent()
     chartNotice.value = ''
   } catch {
-    chartNotice.value = 'The equity curve is unavailable. The equivalent equity table remains readable.'
+    chartNotice.value = 'The equity/drawdown curves are unavailable. The equivalent equity/drawdown table remains readable.'
   }
 }
 
@@ -71,7 +75,9 @@ onBeforeUnmount(() => {
   <section id="backtest-workstation" aria-labelledby="backtest-heading" class="backtest-workstation">
     <h2 id="backtest-heading">{{ backtestLabel }}</h2>
     <p>Long-only AAPL, whole shares, zero fees and zero slippage. Every account, order, fill and result here is simulated.</p>
-    <p>Historical simulated results are not financial advice and do not establish future profitability. Constructed data does not demonstrate actual historical Yahoo performance.</p>
+    <p>Historical simulated results are not financial advice and do not establish future profitability.</p>
+    <p v-if="view.dataset && !datasetEvidence.historical">Constructed data does not demonstrate actual historical Yahoo performance.</p>
+    <p v-if="datasetEvidence.injectedFixture">Injected provider fixture - not an actual Yahoo receipt.</p>
     <p role="status" aria-atomic="true">{{ view.notice }}</p>
     <p v-if="view.available === false">Backtest storage is unavailable.</p>
     <div class="selection-controls">
@@ -79,7 +85,7 @@ onBeforeUnmount(() => {
       <select id="backtest-dataset" :value="view.dataset?.dataset_id ?? ''" @change="client.selectDataset($event.target.value)">
         <option value="">Choose a saved dataset</option>
         <option v-for="dataset in view.datasets" :key="dataset.dataset_id" :value="dataset.dataset_id">
-          {{ dataset.source_name }} — {{ dataset.symbol }} {{ dataset.interval }} — {{ dataset.candle_count }} candles — dataset {{ dataset.dataset_id }}
+          {{ backtestDatasetEvidence(dataset).origin }} - {{ dataset.source_name }} - {{ dataset.symbol }} {{ dataset.interval }} - {{ dataset.candle_count }} candles - dataset {{ dataset.dataset_id }}
         </option>
       </select>
       <button type="button" :disabled="view.listing" @click="client.loadDatasets()">Reload saved datasets</button>
@@ -87,20 +93,35 @@ onBeforeUnmount(() => {
     </div>
     <dl v-if="view.dataset" aria-label="Immutable backtest dataset" class="evidence-grid">
       <div><dt>Dataset ID</dt><dd>{{ view.dataset.dataset_id }}</dd></div>
-      <div><dt>Origin</dt><dd>Constructed</dd></div>
+      <div><dt>Origin</dt><dd>{{ datasetEvidence.origin }}</dd></div>
+      <div><dt>Data state</dt><dd>{{ datasetEvidence.state }}</dd></div>
       <div><dt>Source</dt><dd>{{ view.dataset.source_name }}</dd></div>
       <div><dt>Symbol / interval</dt><dd>{{ view.dataset.symbol }} / {{ view.dataset.interval }}</dd></div>
       <div><dt>Candle count</dt><dd>{{ view.dataset.candle_count }}</dd></div>
       <div><dt>Requested start UTC</dt><dd>{{ view.dataset.requested_start_utc }}</dd></div>
       <div><dt>Requested end UTC</dt><dd>{{ view.dataset.requested_end_utc }}</dd></div>
+      <div><dt>Actual start UTC</dt><dd>{{ view.dataset.actual_start_utc }}</dd></div>
+      <div><dt>Actual end UTC</dt><dd>{{ view.dataset.actual_end_utc }}</dd></div>
       <div><dt>First candle UTC</dt><dd>{{ view.dataset.first_candle_utc }}</dd></div>
       <div><dt>Last candle UTC</dt><dd>{{ view.dataset.last_candle_utc }}</dd></div>
       <div><dt>Adjustment</dt><dd>{{ view.dataset.adjustment }}</dd></div>
       <div><dt>Source / normalized timezone</dt><dd>{{ view.dataset.source_timezone }} / {{ view.dataset.normalized_timezone }}</dd></div>
+      <div v-if="datasetEvidence.historical"><dt>Retrieved UTC</dt><dd>{{ backtestDisplay(view.dataset.retrieved_at_utc) }}</dd></div>
       <div><dt>Imported UTC</dt><dd>{{ view.dataset.imported_at_utc }}</dd></div>
+      <template v-if="datasetEvidence.historical">
+        <div><dt>yfinance version</dt><dd>{{ datasetEvidence.libraryVersion }}</dd></div>
+        <div><dt>Corporate-action fields</dt><dd>{{ datasetEvidence.corporateActionFields }}</dd></div>
+        <div><dt>Corporate-action records</dt><dd>{{ datasetEvidence.corporateActionCount }}</dd></div>
+        <div class="wide"><dt>Corporate-action policy</dt><dd>{{ datasetEvidence.corporateActionPolicy }}</dd></div>
+        <div class="wide"><dt>Missing-bar policy</dt><dd>{{ datasetEvidence.missingBarPolicy }}</dd></div>
+        <div><dt>Missing sessions</dt><dd>{{ datasetEvidence.missingSessions }}</dd></div>
+        <div class="wide"><dt>Volume policy</dt><dd>{{ datasetEvidence.volumePolicy }}</dd></div>
+        <div class="wide"><dt>Snapshot limitation</dt><dd>{{ datasetEvidence.snapshotLimitation }}</dd></div>
+      </template>
       <div class="wide"><dt>Content fingerprint</dt><dd>{{ view.dataset.content_hash }}</dd></div>
       <div class="wide"><dt>Provenance fingerprint</dt><dd>{{ view.dataset.provenance_hash }}</dd></div>
     </dl>
+    <p v-if="datasetEvidence.historical">Unadjusted prices may contain corporate-action jumps. Simulated returns exclude dividends, fees, slippage, spread, latency, liquidity limits, taxes and market impact.</p>
     <details v-if="view.dataset"><summary>Saved dataset provenance metadata</summary><pre>{{ JSON.stringify(view.dataset.metadata ?? {}, null, 2) }}</pre></details>
     <form novalidate @submit.prevent="run">
       <fieldset>
@@ -162,11 +183,12 @@ onBeforeUnmount(() => {
         <div><dt>Unfilled orders</dt><dd>{{ backtestDisplay(counts.unfilled_orders) }}</dd></div>
       </dl>
       <p v-if="summary?.final_quantity > 0">The final simulated position remains open and is valued at the final completed close.</p>
+      <p v-else-if="summary">The final simulated position is flat.</p>
       <p v-if="counts.unfilled_orders">Final order remains unfilled: <strong>no_next_candle</strong>. No final close fill or forced liquidation was created.</p>
       <p v-if="view.run.status === 'completed' && !counts.orders">No strategy orders were created. Warm-up or hold/wait decisions remain in the decision history.</p>
       <p v-if="view.run.dataset.candle_count < settings.long_window">Insufficient history for the long SMA: {{ view.run.dataset.candle_count }} completed candles are available; {{ settings.long_window }} are required. Warm-up decisions remain recorded.</p>
       <figure v-show="view.pages.equity.length">
-        <figcaption>Simulated close-equity curve (USD). Equivalent values and drawdown appear in the table below.</figcaption>
+        <figcaption>Simulated close-equity and drawdown curves. Top pane: equity in USD, solid line. Bottom pane: drawdown in percent, dashed line. Equivalent values appear in the equity and drawdown table below.</figcaption>
         <div ref="chartHost" class="equity-chart" aria-hidden="true"></div>
       </figure>
       <p v-if="chartNotice">{{ chartNotice }}</p>
@@ -227,7 +249,7 @@ table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 th, td { text-align: left; vertical-align: top; padding: 0.5rem; border-bottom: 1px solid #d3e2e1; }
 caption { text-align: left; font-weight: 700; padding-block: 0.5rem; }
 summary { cursor: pointer; padding-block: 0.6rem; font-weight: 600; }
-.equity-chart { height: 250px; width: 100%; }
+.equity-chart { height: 350px; width: 100%; }
 figure { margin: 1rem 0; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .history-controls { margin-block: 0.5rem; }
