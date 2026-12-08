@@ -319,6 +319,9 @@ try {
     $script:scenario = ''
     $script:cloneCalled = $false
     $script:lastOwned = $null
+    $transportFailure='LMWS_BACKEND_TEST '+([ordered]@{schema_version=1;kind='failure';test='test_ci_project.ConstructedCase.test_hosted_failure';category='failure'}|ConvertTo-Json -Compress)
+    $transportSummary='LMWS_BACKEND_TEST '+([ordered]@{schema_version=1;kind='summary';tests=3;failures=1;errors=0;skipped=2;expected_failures=0;unexpected_successes=0;duration_seconds=73.7}|ConvertTo-Json -Compress)
+    $script:cleanBackendDiagnostics=$transportFailure+"`nprivate traceback narrative`n"+$transportSummary
     function Assert-CleanSource([string]$Source, [string]$Commit) { }
     function Get-CiPorts {
         if ($script:scenario -eq 'listener') { throw 'project_port_in_use' }
@@ -390,8 +393,14 @@ try {
                 'unsafe_child_failure' { 'C:' + [char]92 + 'Users' + [char]92 + 'private' }
             }
         }
+        if ($script:scenario -in @('backend_diagnostics_failure','backend_diagnostics_transport_failure')) {
+            $payload.status='failed';$payload['failure_code']='check_failed_backend_tests'
+        }
         [IO.File]::WriteAllText((Join-Path $target 'verification-summary.json'),($payload | ConvertTo-Json -Depth 8))
-        return [pscustomobject]@{ ExitCode=$(if($script:scenario -in @('checks_failure','overlay_checks_failure','dns_install_failure','native_install_failure','unsafe_child_failure','browser_failure','browser_cleanup_warning')){1}else{0}); Elapsed=0 }
+        $output=''
+        if($script:scenario -eq 'backend_diagnostics_failure'){$output=$script:cleanBackendDiagnostics}
+        if($script:scenario -eq 'backend_diagnostics_transport_failure'){$output=$transportFailure+"`nLMWS_BACKEND_TEST raw private output"}
+        return [pscustomobject]@{ ExitCode=$(if($script:scenario -in @('checks_failure','overlay_checks_failure','dns_install_failure','native_install_failure','unsafe_child_failure','browser_failure','browser_cleanup_warning','backend_diagnostics_failure','backend_diagnostics_transport_failure')){1}else{0}); Elapsed=0; Output=$output; Error='' }
     }
     Assert-Case 'unrelated listener refused without launching or stopping processes' {
         $script:scenario = 'listener'; $script:cloneCalled = $false
@@ -497,6 +506,46 @@ try {
         $result = Invoke-CleanCheckoutVerification $root $commit
         if ($result.status -cne 'failed' -or $result.failure_code -cne 'clean_checkout_checks_failed' -or (Test-Path -LiteralPath $script:lastOwned)) { throw 'check_failure_cleanup_failed' }
     }
+    try {
+        function Write-Host { param($Object) $script:transportConsole+=([string]$Object) }
+        Assert-Case 'clean checkout forwards only double-validated backend diagnostics and preserves failure' {
+            $script:scenario='backend_diagnostics_failure';$script:transportConsole=@();$script:lastOwned=$null
+            $result=Invoke-CleanCheckoutVerification $root $commit
+            if($result.status-cne'failed'-or$result.failure_code-cne'check_failed_backend_tests'){throw 'backend_transport_changed_original_failure'}
+            if(@($result.warnings).Count-ne 1-or$result.warnings-notcontains'external_controller_for_base_commit'){throw 'valid_backend_transport_added_warning'}
+            if($script:transportConsole.Count-ne 2){throw 'backend_transport_line_count_changed'}
+            if($script:transportConsole[0]-cne$transportFailure-or$script:transportConsole[1]-cne$transportSummary){throw 'backend_transport_safe_lines_changed'}
+            if(($script:transportConsole-join"`n")-match'private'){throw 'backend_transport_forwarded_raw_narrative'}
+            if(Test-Path -LiteralPath $script:lastOwned){throw 'backend_transport_checkout_not_removed'}
+        }
+        Assert-Case 'invalid clean-checkout diagnostic transport is atomic and cannot hide failure' {
+            $script:scenario='backend_diagnostics_transport_failure';$script:transportConsole=@();$script:lastOwned=$null
+            $result=Invoke-CleanCheckoutVerification $root $commit
+            if($result.status-cne'failed'-or$result.failure_code-cne'check_failed_backend_tests'-or
+                @($result.warnings).Count-ne 2-or$result.warnings-notcontains'external_controller_for_base_commit'-or
+                $result.warnings-notcontains'backend_diagnostics_transport_rejected'-or$script:transportConsole.Count-or
+                (Test-Path -LiteralPath $script:lastOwned)){throw 'invalid_backend_transport_changed_failure'}
+        }
+        Assert-Case 'clean-checkout transport requires scalar schema fields and rejects private arrays atomically' {
+            $base=[ordered]@{schema_version=1;kind='failure';test='test_ci_project.ConstructedCase.test_hosted_failure';category='failure'}
+            foreach($change in @(@{Field='schema_version';Value=@(1,2)},@{Field='kind';Value=@('failure','PRIVATE_SECRET')},@{Field='category';Value=@('failure','PRIVATE_SECRET')})){
+                $invalid=[ordered]@{};foreach($field in $base.Keys){$invalid[$field]=$base[$field]};$invalid[$change.Field]=$change.Value
+                $invalidLine='LMWS_BACKEND_TEST '+($invalid|ConvertTo-Json -Compress)
+                $script:transportConsole=@();Expect-Code {Write-CiChildBackendDiagnostics ($invalidLine+"`n"+$transportSummary)}'backend_diagnostics_transport_rejected'
+                if($script:transportConsole.Count){throw 'array_backend_transport_was_printed'}
+            }
+        }
+        Assert-Case 'clean-checkout transport requires exactly eight retained identities above the cap' {
+            $records=@(1..8|ForEach-Object{'LMWS_BACKEND_TEST '+([ordered]@{schema_version=1;kind='failure';test=('test_ci_project.ConstructedCase.test_case_'+$_);category='failure'}|ConvertTo-Json -Compress)})
+            $summaryLine='LMWS_BACKEND_TEST '+([ordered]@{schema_version=1;kind='summary';tests=9;failures=9;errors=0;skipped=0;expected_failures=0;unexpected_successes=0;duration_seconds=73.7}|ConvertTo-Json -Compress)
+            $script:transportConsole=@();Write-CiChildBackendDiagnostics (($records+$summaryLine)-join"`n")
+            if($script:transportConsole.Count-ne 9-or$script:transportConsole[-1]-cne$summaryLine){throw 'capped_backend_transport_changed'}
+            foreach($insufficient in @(@($records[0..6])+$summaryLine,@($summaryLine))){
+                $script:transportConsole=@();Expect-Code {Write-CiChildBackendDiagnostics ($insufficient-join"`n")}'backend_diagnostics_transport_rejected'
+                if($script:transportConsole.Count){throw 'insufficient_backend_transport_was_printed'}
+            }
+        }
+    } finally { Remove-Item -LiteralPath Function:script:Write-Host }
     foreach ($childCase in @(@{Scenario='dns_install_failure';Code='registry_dns_unavailable'},@{Scenario='native_install_failure';Code='owned_command_timed_out'},@{Scenario='unsafe_child_failure';Code='clean_checkout_checks_failed'})) {
         Assert-Case ($childCase.Scenario + ' preserves a safe failure and removes the owned checkout') {
             $script:scenario=$childCase.Scenario; $script:lastOwned=$null

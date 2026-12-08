@@ -12,6 +12,66 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 . (Join-Path $PSScriptRoot 'ci-common.ps1')
 
+function Write-CiChildBackendDiagnostics([string]$Output) {
+    # The child runner has already reduced unittest stderr to a fixed schema.
+    # Validate that schema again before crossing the clean-checkout boundary.
+    try {
+        if ($null -eq $Output -or $Output.Length -gt 1048576) { throw 'backend_diagnostics_transport_rejected' }
+        $prefix = 'LMWS_BACKEND_TEST '
+        $lines = @($Output -split '\r?\n' | Where-Object { $_.StartsWith($prefix) })
+        if ($lines.Count -lt 1 -or $lines.Count -gt 9) { throw 'backend_diagnostics_transport_rejected' }
+        $rows = @(); $validated = @(); $seen = @{}; $finished = $false
+        foreach ($line in $lines) {
+            if ($finished -or $line.Length -gt 1024) { throw 'backend_diagnostics_transport_rejected' }
+            $row = $line.Substring($prefix.Length) | ConvertFrom-Json
+            if ($row.schema_version -isnot [ValueType] -or $row.schema_version -is [bool] -or
+                $row.schema_version -cne 1 -or $row.kind -isnot [string]) { throw 'backend_diagnostics_transport_rejected' }
+            $keys = @('schema_version','kind','test','category')
+            if ($row.kind -ceq 'failure') {
+                if ($row.test -isnot [string] -or $row.test.Length -gt 512 -or
+                    $row.test -cnotmatch '^[A-Za-z_][A-Za-z0-9_.]*$' -or
+                    $row.category -isnot [string] -or $row.category -cnotmatch '^(failure|error)$') {
+                    throw 'backend_diagnostics_transport_rejected'
+                }
+                $identity = $row.category + '|' + $row.test
+                if ($seen.ContainsKey($identity)) { throw 'backend_diagnostics_transport_rejected' }
+                $seen[$identity] = $true
+            } elseif ($row.kind -ceq 'summary') {
+                $keys = @('schema_version','kind','tests','failures','errors','skipped','expected_failures','unexpected_successes','duration_seconds')
+                foreach ($field in @('tests','failures','errors','skipped','expected_failures','unexpected_successes')) {
+                    $value = $row.$field
+                    if ($value -isnot [ValueType] -or $value -is [bool] -or $value -lt 0 -or $value -gt 10000 -or
+                        $value -ne [Math]::Floor($value)) { throw 'backend_diagnostics_transport_rejected' }
+                }
+                if ($row.tests -lt 1 -or $row.duration_seconds -isnot [ValueType] -or $row.duration_seconds -is [bool] -or
+                    [double]::IsNaN($row.duration_seconds) -or [double]::IsInfinity($row.duration_seconds) -or
+                    $row.duration_seconds -lt 0 -or $row.duration_seconds -gt 600) { throw 'backend_diagnostics_transport_rejected' }
+                $finished = $true
+            } else { throw 'backend_diagnostics_transport_rejected' }
+            if ((@($row.PSObject.Properties.Name | Sort-Object) -join ',') -cne (@($keys | Sort-Object) -join ',')) {
+                throw 'backend_diagnostics_transport_rejected'
+            }
+            $canonical = $prefix + ($row | ConvertTo-Json -Depth 3 -Compress)
+            if ($canonical.Length -gt 1024) { throw 'backend_diagnostics_transport_rejected' }
+            $rows += $row; $validated += $canonical
+        }
+        if (-not $finished -or $rows[-1].kind -cne 'summary') { throw 'backend_diagnostics_transport_rejected' }
+        $summaryRow = $rows[-1]
+        $retained = @($rows | Where-Object { $_.kind -ceq 'failure' })
+        $retainedFailures = @($retained | Where-Object { $_.category -ceq 'failure' }).Count
+        $retainedErrors = @($retained | Where-Object { $_.category -ceq 'error' }).Count
+        $caseTotal = $summaryRow.failures + $summaryRow.errors
+        $failedTotal = $caseTotal + $summaryRow.unexpected_successes
+        $classifiedTotal = $failedTotal + $summaryRow.skipped + $summaryRow.expected_failures
+        $expectedRetained = [Math]::Min($caseTotal, 8)
+        if ($retained.Count -gt 8 -or $failedTotal -lt 1 -or $classifiedTotal -gt $summaryRow.tests -or
+            $retainedFailures -gt $summaryRow.failures -or $retainedErrors -gt $summaryRow.errors -or
+            $retained.Count -ne $expectedRetained) { throw 'backend_diagnostics_transport_rejected' }
+        if (($validated -join "`n").Length -gt 16384) { throw 'backend_diagnostics_transport_rejected' }
+        foreach ($safeLine in $validated) { Write-Host $safeLine }
+    } catch { throw 'backend_diagnostics_transport_rejected' }
+}
+
 function Assert-CiFullHistory([string]$Source) {
     $shallow = Invoke-CiGit $Source @('rev-parse','--is-shallow-repository')
     if ($shallow -ceq 'true') { throw 'shallow_source_refused' }
@@ -210,6 +270,10 @@ function Invoke-CleanCheckoutVerification {
             $childFailure = $result.PSObject.Properties['failure_code']
             if ($null -ne $childFailure -and $childFailure.Value -is [string] -and $childFailure.Value -cmatch '^[a-z][a-z0-9_]{0,127}$') {
                 $failure = $childFailure.Value
+            }
+            if ($failure -ceq 'check_failed_backend_tests') {
+                try { Write-CiChildBackendDiagnostics $checks.Output }
+                catch { $summary.warnings += 'backend_diagnostics_transport_rejected' }
             }
             throw $failure
         }
