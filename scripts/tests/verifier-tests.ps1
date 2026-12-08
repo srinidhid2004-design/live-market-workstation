@@ -670,6 +670,28 @@ try {
             if ($null -eq $call -or $call.Seconds -ne 600 -or $call.Executable -cne $python -or $call.Directory -cne $rootPath -or ($call.Arguments -join "`n") -cne ($expected -join "`n")) { throw 'lock_install_flags_or_bound_changed' }
         } finally { Set-Item -LiteralPath 'Function:script:Invoke-VerificationStep' -Value $realStep }
     }
+    Assert-Case 'backend tests retain their selection, offline runner, cwd and bound with diagnostics' {
+        $backendAst=$runnerAst.Find({param($item)
+            $item -is [Management.Automation.Language.CommandAst] -and
+            $item.GetCommandName() -ceq 'Invoke-VerificationStep' -and
+            $item.Extent.Text -match "^Invoke-VerificationStep 'backend_tests' "
+        },$true)
+        if ($null -eq $backendAst) { throw 'backend_tests_command_missing' }
+        $realStep=(Get-Command Invoke-VerificationStep).ScriptBlock
+        try {
+            $script:backendInvocation=$null
+            function Invoke-VerificationStep([string]$Name,[string]$Executable,[string[]]$Arguments,[string]$Directory,[int]$Seconds=60) {
+                $script:backendInvocation=@{Name=$Name;Executable=$Executable;Arguments=$Arguments;Directory=$Directory;Seconds=$Seconds}
+            }
+            & ([scriptblock]::Create($backendAst.Extent.Text))
+            $expected=@('-X','utf8','-B','-m','unittest','discover','-s','tests','-v')
+            $call=$script:backendInvocation
+            if ($null -eq $call -or $call.Seconds -ne 600 -or $call.Executable -cne $python -or
+                $call.Directory -cne (Join-Path $rootPath 'backend') -or ($call.Arguments -join "`n") -cne ($expected -join "`n")) {
+                throw 'backend_checks_context_or_bound_changed'
+            }
+        } finally { Set-Item -LiteralPath 'Function:script:Invoke-VerificationStep' -Value $realStep }
+    }
     Assert-Case 'frontend checks retain their selection, offline runner, cwd and bound with the sanitized reporter' {
         $frontendAst=$runnerAst.Find({param($item)
             $item -is [Management.Automation.Language.CommandAst] -and
@@ -692,8 +714,63 @@ try {
     $nodeSummary=[ordered]@{schema_version=1;kind='summary';tests=2;passed=1;failed=1;cancelled=0;skipped=0;todo=0;duration_ms=12}
     $nodeFailure=[ordered]@{schema_version=1;kind='failure';test='Constructed failing check';file='frontend/checks/constructed.test.js';line=7;duration_ms=3;category='assertion';message='Expected constructed value';details='AssertionError: Expected constructed value'}
     function Node-Line($Value) { return 'LMWS_NODE_TEST '+($Value|ConvertTo-Json -Depth 4 -Compress) }
+    $failureRule=('='*70)-join'';$summaryRule=('-'*70)-join''
+    $backendDiagnostic=@(
+        $failureRule,
+        'FAIL: test_constructed_failure (test_ci_project.ConstructedCase.test_constructed_failure)',
+        'Traceback (most recent call last):',
+        ('  File "C:'+[char]92+'private'+[char]92+'test.py", line 1'),
+        ('Auth'+'orization: Bearer constructed-private'),
+        'https://example.invalid/private',
+        'provider_payload={private}',
+        'AssertionError: arbitrary private narrative',
+        $failureRule,
+        'ERROR: test_constructed_error (test_ci_offline.ConstructedCase.test_constructed_error)',
+        'RuntimeError: NODE_OPTIONS=private',
+        $summaryRule,
+        'Ran 3 tests in 69.172s',
+        '',
+        'FAILED (failures=1, errors=1, skipped=1)'
+    )-join"`n"
     try {
         function Write-Host { param($Object) $script:consoleLines+=([string]$Object) }
+        Assert-Case 'sanitized backend identities and final counts reach the console without raw narrative' {
+            $script:consoleLines=@()
+            Write-CiBackendDiagnostics $backendDiagnostic
+            if ($script:consoleLines.Count -ne 3) { throw 'backend_failure_diagnostic_count_changed' }
+            $rows=@($script:consoleLines|ForEach-Object{
+                if(-not $_.StartsWith('LMWS_BACKEND_TEST ')){throw 'backend_failure_prefix_changed'}
+                $_.Substring(18)|ConvertFrom-Json
+            })
+            if ($rows[0].test -cne 'test_ci_project.ConstructedCase.test_constructed_failure' -or $rows[0].category -cne 'failure' -or
+                $rows[1].test -cne 'test_ci_offline.ConstructedCase.test_constructed_error' -or $rows[1].category -cne 'error' -or
+                $rows[2].tests -ne 3 -or $rows[2].failures -ne 1 -or $rows[2].errors -ne 1 -or $rows[2].skipped -ne 1 -or
+                $rows[2].duration_seconds -ne 69.172) { throw 'backend_failure_diagnostic_changed' }
+            $printed=$script:consoleLines-join"`n"
+            if($printed -match '(?i)private|bearer|https?://|provider_payload|assertionerror|runtimeerror|file ["'']|NODE_OPTIONS'){throw 'backend_private_narrative_forwarded'}
+        }
+        Assert-Case 'backend diagnostics retain at most eight identities and the complete final counts' {
+            $many=@()
+            foreach($index in 1..9){$many+=$failureRule;$many+=('FAIL: test_case_'+$index+' (test_ci_project.ConstructedCase.test_case_'+$index+')')}
+            $many+=$summaryRule;$many+='Ran 9 tests in 1.250s';$many+='';$many+='FAILED (failures=9)'
+            $script:consoleLines=@();Write-CiBackendDiagnostics ($many-join"`n")
+            if($script:consoleLines.Count-ne 9){throw 'backend_diagnostic_bound_changed'}
+            $last=$script:consoleLines[-1].Substring(18)|ConvertFrom-Json
+            if($last.kind-cne'summary'-or$last.tests-ne 9-or$last.failures-ne 9){throw 'backend_bounded_summary_changed'}
+        }
+        Assert-Case 'backend diagnostic validation is atomic and rejects malformed or inconsistent summaries' {
+            $invalid=@(
+                ($backendDiagnostic-replace 'failures=1, errors=1, skipped=1','failures=1, errors=1, retries=1'),
+                ($backendDiagnostic-replace 'Ran 3 tests in 69\.172s','Ran 3 tests in 601.000s'),
+                ($backendDiagnostic-replace 'test_ci_project\.ConstructedCase\.test_constructed_failure','test_ci_project.ConstructedCase.changed_method'),
+                ($backendDiagnostic-replace 'FAILED \(failures=1, errors=1, skipped=1\)',''),
+                ($backendDiagnostic+"`nFAILED (failures=1, errors=1, skipped=1)")
+            )
+            foreach($bad in $invalid){
+                $script:consoleLines=@();Expect-Code {Write-CiBackendDiagnostics $bad}'backend_diagnostics_rejected'
+                if($script:consoleLines.Count){throw 'unvalidated_backend_diagnostic_was_printed'}
+            }
+        }
         Assert-Case 'sanitized Node failure and final counts reach the console without raw output' {
             $script:consoleLines=@()
             Write-CiFrontendDiagnostics ((Node-Line $nodeFailure)+"`n"+(Node-Line $nodeSummary))
@@ -753,6 +830,25 @@ try {
         }
         function Invoke-CiNative {
             return [pscustomobject]@{ExitCode=$script:frontendExit;Output=$script:frontendOutput;Error='unretained stderr';Elapsed=1;OwnedClosed=$true}
+        }
+        Assert-Case 'backend failure diagnostics retain the real nonzero exit and never retry' {
+            $priorHost=(Get-Command Write-Host).ScriptBlock
+            try {
+                function Write-Host { param($Object) $script:backendConsole+=([string]$Object) }
+                $script:frontendExit=1;$script:frontendOutput='unretained stdout';$script:backendConsole=@();$script:nativeCalls=0
+                function Invoke-CiNative {$script:nativeCalls++;return [pscustomobject]@{ExitCode=1;Output=$script:frontendOutput;Error=$backendDiagnostic;Elapsed=1;OwnedClosed=$true}}
+                $summary=[ordered]@{checks=@();warnings=@()}
+                Expect-Code {Invoke-VerificationStep 'backend_tests' $python @('-m','unittest') $root 600}'check_failed_backend_tests'
+                if($script:nativeCalls-ne 1-or$summary.checks.Count-ne 1-or$summary.checks[0].exit_code-ne 1-or
+                    $summary.checks[0].status-cne'failed'-or$summary.warnings.Count-or$script:backendConsole.Count-ne 3){throw 'backend_failure_was_hidden_or_retried'}
+            } finally {Set-Item -LiteralPath 'Function:script:Write-Host' -Value $priorHost}
+        }
+        Assert-Case 'missing backend diagnostics cannot hide the original failure' {
+            $script:nativeCalls=0
+            function Invoke-CiNative {$script:nativeCalls++;return [pscustomobject]@{ExitCode=1;Output='';Error='raw traceback only';Elapsed=1;OwnedClosed=$true}}
+            $summary=[ordered]@{checks=@();warnings=@()}
+            Expect-Code {Invoke-VerificationStep 'backend_tests' $python @('-m','unittest') $root 600}'check_failed_backend_tests'
+            if($script:nativeCalls-ne 1-or$summary.checks[0].exit_code-ne 1-or$summary.warnings-ne'backend_diagnostics_rejected'){throw 'missing_backend_diagnostic_changed_failure'}
         }
         Assert-Case 'frontend failure diagnostics retain the real nonzero exit and never retry' {
             $script:frontendExit=1; $script:frontendOutput=(Node-Line $nodeFailure)+"`n"+(Node-Line $nodeSummary)

@@ -29,6 +29,117 @@ function Update-CiBrowserReport {
     } catch { $summary.warnings += 'browser_progress_rejected' }
 }
 
+function Write-CiBackendDiagnostics([string]$Output) {
+    # unittest writes its verbose result to stderr. Retain only strict test
+    # identities and final numeric counts; never forward traceback narrative.
+    try {
+        if ($null -eq $Output -or $Output.Length -gt 1048576) { throw 'backend_diagnostics_rejected' }
+        $lines = @($Output -split '\r?\n')
+        if ($lines.Count -gt 20000) { throw 'backend_diagnostics_rejected' }
+        $failureRule = ('=' * 70) -join ''
+        $summaryRule = ('-' * 70) -join ''
+        $normalPattern = '^(FAIL|ERROR): ([A-Za-z_][A-Za-z0-9_]{0,127}) \(([A-Za-z_][A-Za-z0-9_]{0,127}(?:\.[A-Za-z_][A-Za-z0-9_]{0,127}){2,7})\)$'
+        $importPattern = '^ERROR: ([A-Za-z_][A-Za-z0-9_]{0,127}(?:\.[A-Za-z_][A-Za-z0-9_]{0,127}){0,6}) \(unittest\.loader\._FailedTest\.([A-Za-z_][A-Za-z0-9_]{0,127}(?:\.[A-Za-z_][A-Za-z0-9_]{0,127}){0,6})\)$'
+        $seen = @{}; $failureHeaders = 0; $errorHeaders = 0; $records = @()
+        for ($index = 1; $index -lt $lines.Count; $index++) {
+            if ($lines[$index - 1] -cne $failureRule) { continue }
+            $category = $null; $identity = $null
+            $importMatch = [regex]::Match($lines[$index], $importPattern)
+            if ($importMatch.Success) {
+                if ($importMatch.Groups[1].Value -cne $importMatch.Groups[2].Value) { throw 'backend_diagnostics_rejected' }
+                $category = 'error'; $identity = $importMatch.Groups[1].Value
+            } else {
+                $normalMatch = [regex]::Match($lines[$index], $normalPattern)
+                if (-not $normalMatch.Success) { continue }
+                $category = $(if ($normalMatch.Groups[1].Value -ceq 'FAIL') { 'failure' } else { 'error' })
+                $method = $normalMatch.Groups[2].Value; $identity = $normalMatch.Groups[3].Value
+                if (($identity -split '\.')[-1] -cne $method) { throw 'backend_diagnostics_rejected' }
+            }
+            if ($identity.Length -gt 512) { throw 'backend_diagnostics_rejected' }
+            if ($category -ceq 'failure') { $failureHeaders++ } else { $errorHeaders++ }
+            $recordKey = $category + '|' + $identity
+            if ($seen.ContainsKey($recordKey)) { throw 'backend_diagnostics_rejected' }
+            $seen[$recordKey] = $true
+            if ($records.Count -lt 8) {
+                $records += [ordered]@{ schema_version=1; kind='failure'; test=$identity; category=$category }
+            }
+        }
+
+        $ranPattern = '^Ran ([1-9][0-9]{0,4}) tests? in ([0-9]+(?:\.[0-9]{1,6})?)s$'
+        $failedPattern = '^FAILED \(([^()]*)\)$'
+        $ran = @(); $failed = @()
+        for ($index = 0; $index -lt $lines.Count; $index++) {
+            $ranMatch = [regex]::Match($lines[$index], $ranPattern)
+            if ($ranMatch.Success -and $index -gt 0 -and $lines[$index - 1] -ceq $summaryRule) {
+                $ran += [pscustomobject]@{ Index=$index; Tests=$ranMatch.Groups[1].Value; Duration=$ranMatch.Groups[2].Value }
+            }
+            $failedMatch = [regex]::Match($lines[$index], $failedPattern)
+            if ($failedMatch.Success) { $failed += [pscustomobject]@{ Index=$index; Counts=$failedMatch.Groups[1].Value } }
+        }
+        if ($ran.Count -ne 1 -or $failed.Count -ne 1 -or $failed[0].Index -le $ran[0].Index) { throw 'backend_diagnostics_rejected' }
+        $tests = [int]$ran[0].Tests
+        if ($tests -lt 1 -or $tests -gt 10000) { throw 'backend_diagnostics_rejected' }
+        $duration = [double]0
+        if (-not [double]::TryParse($ran[0].Duration, [Globalization.NumberStyles]::AllowDecimalPoint,
+                [Globalization.CultureInfo]::InvariantCulture, [ref]$duration) -or
+            [double]::IsNaN($duration) -or [double]::IsInfinity($duration) -or $duration -lt 0 -or $duration -gt 600) {
+            throw 'backend_diagnostics_rejected'
+        }
+        $counts = [ordered]@{ failures=0; errors=0; skipped=0; expected_failures=0; unexpected_successes=0 }
+        $countNames = @{}
+        foreach ($part in @($failed[0].Counts -split ', ')) {
+            $countMatch = [regex]::Match($part, '^(failures|errors|skipped|expected failures|unexpected successes)=([0-9]{1,5})$')
+            if (-not $countMatch.Success) { throw 'backend_diagnostics_rejected' }
+            $sourceName = $countMatch.Groups[1].Value
+            if ($countNames.ContainsKey($sourceName)) { throw 'backend_diagnostics_rejected' }
+            $countNames[$sourceName] = $true
+            $targetName = $sourceName.Replace(' ', '_')
+            $value = [int]$countMatch.Groups[2].Value
+            if ($value -gt 10000) { throw 'backend_diagnostics_rejected' }
+            $counts[$targetName] = $value
+        }
+        $failedTotal = $counts.failures + $counts.errors + $counts.unexpected_successes
+        $classifiedTotal = $failedTotal + $counts.skipped + $counts.expected_failures
+        if ($failedTotal -lt 1 -or $classifiedTotal -gt $tests -or
+            $failureHeaders -ne $counts.failures -or $errorHeaders -ne $counts.errors) {
+            throw 'backend_diagnostics_rejected'
+        }
+        $records += [ordered]@{ schema_version=1; kind='summary'; tests=$tests; failures=$counts.failures;
+            errors=$counts.errors; skipped=$counts.skipped; expected_failures=$counts.expected_failures;
+            unexpected_successes=$counts.unexpected_successes; duration_seconds=$duration }
+
+        $validated = @()
+        foreach ($row in $records) {
+            $keys = @('schema_version','kind','test','category')
+            if ($row.kind -ceq 'failure') {
+                if ($row.test -isnot [string] -or $row.test.Length -gt 512 -or
+                    $row.test -cnotmatch '^[A-Za-z_][A-Za-z0-9_.]*$' -or
+                    $row.category -cnotmatch '^(failure|error)$') { throw 'backend_diagnostics_rejected' }
+            } elseif ($row.kind -ceq 'summary') {
+                $keys = @('schema_version','kind','tests','failures','errors','skipped','expected_failures','unexpected_successes','duration_seconds')
+                foreach ($field in @('tests','failures','errors','skipped','expected_failures','unexpected_successes')) {
+                    $value = $row[$field]
+                    if ($value -isnot [ValueType] -or $value -is [bool] -or $value -lt 0 -or $value -gt 10000 -or $value -ne [Math]::Floor($value)) {
+                        throw 'backend_diagnostics_rejected'
+                    }
+                }
+                if ($row.tests -lt 1 -or $row.duration_seconds -isnot [ValueType] -or $row.duration_seconds -is [bool] -or
+                    [double]::IsNaN($row.duration_seconds) -or [double]::IsInfinity($row.duration_seconds) -or
+                    $row.duration_seconds -lt 0 -or $row.duration_seconds -gt 600) { throw 'backend_diagnostics_rejected' }
+            } else { throw 'backend_diagnostics_rejected' }
+            if ($row.schema_version -cne 1 -or
+                (@($row.Keys | Sort-Object) -join ',') -cne (@($keys | Sort-Object) -join ',')) {
+                throw 'backend_diagnostics_rejected'
+            }
+            $line = 'LMWS_BACKEND_TEST ' + ($row | ConvertTo-Json -Depth 3 -Compress)
+            if ($line.Length -gt 1024) { throw 'backend_diagnostics_rejected' }
+            $validated += $line
+        }
+        if (($validated -join "`n").Length -gt 16384) { throw 'backend_diagnostics_rejected' }
+        foreach ($line in $validated) { Write-Host $line }
+    } catch { throw 'backend_diagnostics_rejected' }
+}
+
 function Write-CiFrontendDiagnostics([string]$Output) {
     # The custom reporter ignores test stdout/stderr. Validate its bounded
     # public schema again before copying any diagnostic into the job console.
@@ -90,6 +201,10 @@ function Invoke-VerificationStep([string]$Name, [string]$Executable, [string[]]$
     [IO.File]::WriteAllText((Join-Path $logRoot ($Name + '.log')), ($step.Output + "`n" + $step.Error), (New-Object Text.UTF8Encoding($false)))
     $status = 'passed'; if ($step.ExitCode -ne 0) { $status='failed' }
     $summary.checks += [ordered]@{ name=$Name; status=$status; exit_code=$step.ExitCode; elapsed_seconds=$step.Elapsed }
+    if ($Name -ceq 'backend_tests' -and $step.ExitCode -ne 0) {
+        try { Write-CiBackendDiagnostics $step.Error }
+        catch { $summary.warnings += 'backend_diagnostics_rejected' }
+    }
     if ($Name -ceq 'frontend_checks') {
         try { Write-CiFrontendDiagnostics $step.Output }
         catch {
