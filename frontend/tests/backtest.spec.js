@@ -134,7 +134,7 @@ function verifySql(snapshot) {
   expect(snapshot.tables.backtest_decisions.every(row => row.information_prefix_index === row.candle_index)).toBe(true)
 }
 
-backtestTest('constructed sequential SMA backtest preserves its immutable reference, open position and final unfilled close', async ({ page, context, request, backtestBackend }, testInfo) => {
+backtestTest('constructed sequential SMA backtest preserves its immutable reference, open position and final unfilled close', async ({ backtestBackend, page, context, request }, testInfo) => {
   const errors = [], external = [], counts = {}
   collectErrors(page, errors, external, counts)
   expect(backtestBackend.initial.manual_counts).toEqual({ observations: 0, indicator_configurations: 0,
@@ -237,7 +237,7 @@ backtestTest('constructed sequential SMA backtest preserves its immutable refere
     external_requests: external.length, python_external_attempts: [firstNetwork.external_network_attempts, secondNetwork.external_network_attempts] }))
 })
 
-backtestTest('retired backtest responses cannot replace another dataset, saved run or edited settings', async ({ page, request, backtestBackend }) => {
+backtestTest('retired backtest responses cannot replace another dataset, saved run or edited settings', async ({ backtestBackend, page, request }) => {
   const errors = [], external = [], counts = {}
   collectErrors(page, errors, external, counts)
   const input = backtestBackend.payload()

@@ -10,6 +10,7 @@ export const python = join(backendDir, '.venv', 'Scripts', 'python.exe')
 export const healthUrl = 'http://127.0.0.1:8000/api/health'
 const healthyBody = Buffer.from('{"status":"healthy"}')
 const networkErrors = new Set(['ECONNREFUSED', 'ECONNRESET', 'EACCES', 'ETIMEDOUT'])
+const retryableReadiness = new Set(['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'request timeout'])
 // Windows tree termination can finish before Node receives the owned child's close event.
 const backendCloseTimeout = 5000
 const openPortMessage = 'Port 8000 still accepts connections.'
@@ -86,65 +87,100 @@ async function waitForBackendPortClosed() {
 export function backendService(app = 'app.main:app', extraArgs = [], extraEnv = {}, options = {}) {
   let child
   let closed
-  const startupTimeout = options.startupTimeout ?? 10_000
+  let stopping
+  let generation = 0
+  // Clean-checkout measurement: exact health arrived at 12.482 seconds.
+  // This bounds test-process readiness, independently of Playwright assertions.
+  const startupTimeout = options.startupTimeout ?? 15_000
 
   async function startBackend() {
-    child = spawn(python, [
+    if (child || stopping) throw new Error('The test backend already has an owned process.')
+    const startupGeneration = ++generation
+    const ownedChild = spawn(python, [
       '-B', '-m', 'uvicorn', app, ...extraArgs,
       '--host', '127.0.0.1', '--port', '8000', '--timeout-graceful-shutdown', '2',
     ], {
       cwd: backendDir, stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true,
       env: { ...process.env, ...extraEnv },
     })
-    closed = new Promise(resolve => child.once('close', () => resolve(true)))
+    child = ownedChild
+    closed = new Promise(resolve => ownedChild.once('close', () => resolve(true)))
     let spawnFailed = false
-    child.once('error', () => { spawnFailed = true })
-    const deadline = performance.now() + startupTimeout
+    ownedChild.once('error', () => { spawnFailed = true })
     let lastError = 'no health response'
-    while (performance.now() < deadline) {
-      if (spawnFailed || child.exitCode !== null || child.signalCode !== null) {
+    const assertCurrentStartup = () => {
+      if (generation !== startupGeneration || child !== ownedChild) throw new Error('Backend startup was retired.')
+      if (spawnFailed || ownedChild.exitCode !== null || ownedChild.signalCode !== null) {
         const reason = spawnFailed ? 'process launch failed' : 'process exited'
         throw new Error(`Backend startup failed (${reason}, last probe: ${lastError}).`)
       }
-      const remaining = Math.ceil(deadline - performance.now())
-      if (remaining <= 0) break
-      const result = await healthProbe(Math.min(1000, remaining))
-      if (result === null) return
-      lastError = result
-      const wait = Math.min(100, deadline - performance.now())
-      if (wait > 0) await delay(wait)
     }
-    throw new Error(`Backend readiness timed out after ${startupTimeout / 1000} seconds (last probe: ${lastError}).`)
+    const deadline = performance.now() + startupTimeout
+    let notifyFailure
+    const processFailed = new Promise(resolve => { notifyFailure = () => resolve(null) })
+    ownedChild.once('exit', notifyFailure)
+    ownedChild.once('error', notifyFailure)
+    try {
+      while (performance.now() < deadline) {
+        assertCurrentStartup()
+        const remaining = Math.ceil(deadline - performance.now())
+        if (remaining <= 0) break
+        const result = await Promise.race([healthProbe(Math.min(1000, remaining)), processFailed])
+        assertCurrentStartup()
+        if (result === null) {
+          if (performance.now() < deadline) return
+          break
+        }
+        lastError = result
+        if (!retryableReadiness.has(result)) throw new Error(`Backend startup failed (invalid health probe, last probe: ${lastError}).`)
+        const wait = Math.min(100, deadline - performance.now())
+        if (wait > 0) await delay(wait)
+      }
+      assertCurrentStartup()
+      throw new Error(`Backend readiness timed out after ${startupTimeout / 1000} seconds (last probe: ${lastError}).`)
+    } finally {
+      ownedChild.removeListener('exit', notifyFailure)
+      ownedChild.removeListener('error', notifyFailure)
+    }
   }
 
-  async function stopBackend() {
-    if (!child) return
-    const running = child.pid && child.exitCode === null && child.signalCode === null
+  async function stopOwnedBackend(ownedChild, ownedClosed) {
+    const running = ownedChild.pid && ownedChild.exitCode === null && ownedChild.signalCode === null
     if (running) {
       if (process.platform === 'win32') {
         // Node cannot reliably signal a hidden Windows venv interpreter through its launcher.
         try {
-          execFileSync('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], {
+          execFileSync('taskkill.exe', ['/PID', String(ownedChild.pid), '/T', '/F'], {
             stdio: 'ignore', windowsHide: true, timeout: 3000,
           })
         } catch {
-          if (child.exitCode === null && child.signalCode === null) {
+          if (ownedChild.exitCode === null && ownedChild.signalCode === null) {
             try {
-              child.kill('SIGKILL')
+              ownedChild.kill('SIGKILL')
             } catch {
               // A raced exit still requires the close event and port confirmation below.
             }
           }
-          if (!await waitForClose(closed, backendCloseTimeout)) throw new Error('Could not stop the owned backend process tree.')
+          if (!await waitForClose(ownedClosed, backendCloseTimeout)) throw new Error('Could not stop the owned backend process tree.')
         }
       } else {
-        child.kill('SIGTERM')
-        if (!await waitForClose(closed, 4000)) child.kill('SIGKILL')
+        ownedChild.kill('SIGTERM')
+        if (!await waitForClose(ownedClosed, 4000)) ownedChild.kill('SIGKILL')
       }
     }
-    if (!await waitForClose(closed, backendCloseTimeout)) throw new Error('The test backend did not exit.')
-    child = undefined
+    if (!await waitForClose(ownedClosed, backendCloseTimeout)) throw new Error('The test backend did not exit.')
     await waitForBackendPortClosed()
+    if (child === ownedChild) { child = undefined; closed = undefined }
+  }
+
+  function stopBackend() {
+    if (stopping) return stopping
+    const ownedChild = child
+    const ownedClosed = closed
+    if (!ownedChild) return Promise.resolve()
+    generation += 1
+    stopping = stopOwnedBackend(ownedChild, ownedClosed).finally(() => { stopping = undefined })
+    return stopping
   }
 
   return { startBackend, stopBackend }

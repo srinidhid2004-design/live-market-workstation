@@ -4,8 +4,11 @@ import ast
 import copy
 import hashlib
 import inspect
+import json
 import shutil
 import sqlite3
+import subprocess
+import sys
 import unittest
 from collections.abc import Mapping
 from contextlib import closing
@@ -21,7 +24,7 @@ from app.backtest_store import BacktestStore
 from app.migrations import migrate_database
 from app.observations import ObservationStore
 from tests import historical_reference
-from tests.backtest_fixture import dataset_payload
+from tests.backtest_fixture import dataset_payload, seed_backtest_fixture
 from tests.historical_reference import PrefixReference, reference_evidence, reference_run
 
 
@@ -189,6 +192,44 @@ class HistoricalPrefixReferenceTests(_OfflineCase):
         self.assertEqual(expected["orders"][0]["reason_code"], "insufficient_cash")
         self.assertEqual(expected["result"]["summary"]["final_cash"], 1000)
         self.assertEqual(expected["result"]["summary"]["final_quantity"], 0)
+
+
+class HistoricalFixtureImportTests(_OfflineCase):
+    def test_fresh_fixture_inspection_avoids_calculation_and_server_dependencies(self):
+        from tests.historical_fixture import inspect_fixture
+
+        backend = Path(__file__).resolve().parents[1]
+        with TemporaryDirectory(prefix="backtest-probe-", dir=backend) as directory:
+            database = Path(directory) / "constructed.sqlite"
+            source = database.with_name("constructed-source.sqlite")
+            seed_backtest_fixture(database)
+            store = BacktestStore(database)
+            dataset = store.import_dataset(dataset_payload())
+            store.run({"request_id": str(uuid4()), "dataset_id": dataset["dataset_id"],
+                "content_hash": dataset["content_hash"], "provenance_hash": dataset["provenance_hash"],
+                **SETTINGS, "fee": "0", "slippage": "0"})
+            expected = inspect_fixture(database)
+            before = database.read_bytes(), source.read_bytes()
+            code = """
+import builtins,json,sys
+from pathlib import Path
+forbidden=('app.backtest_store','app.backtest_engine','app.timeframes','app.historical_yahoo','app.main','fastapi','pandas','exchange_calendars')
+original=builtins.__import__
+def guarded(name,*args,**kwargs):
+ if any(name==prefix or name.startswith(prefix+'.') for prefix in forbidden):
+  raise AssertionError('Inspection imported a calculation or server dependency.')
+ return original(name,*args,**kwargs)
+builtins.__import__=guarded
+from tests.historical_fixture import inspect_fixture
+evidence=inspect_fixture(Path(sys.argv[1]))
+assert not any(name==prefix or name.startswith(prefix+'.') for name in sys.modules for prefix in forbidden)
+print(json.dumps(evidence))
+"""
+            result = subprocess.run([sys.executable, "-B", "-c", code, str(database)],
+                cwd=backend, capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout), expected)
+            self.assertEqual((database.read_bytes(), source.read_bytes()), before)
 
 
 class HistoricalSqlReferenceTests(_OfflineCase):

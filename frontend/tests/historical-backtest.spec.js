@@ -110,7 +110,7 @@ function verifyHistorical(snapshot, runId) {
   return independent
 }
 
-historicalTest('injected historical snapshot keeps its provenance distinct and matches the independent daily reference after restart', async ({ page, context, request, historicalBackend }) => {
+historicalTest('injected historical snapshot keeps its provenance distinct and matches the independent daily reference after restart', async ({ historicalBackend, page, context, request }) => {
   const errors = [], external = []
   collectErrors(page, errors, external)
   const initial = historicalBackend.initial
@@ -203,7 +203,7 @@ historicalTest('injected historical snapshot keeps its provenance distinct and m
   }))
 })
 
-historicalTest('retired historical and constructed dataset, run and equity responses cannot cross the active boundary', async ({ page, request, historicalBackend }) => {
+historicalTest('retired historical and constructed dataset, run and equity responses cannot cross the active boundary', async ({ historicalBackend, page, request }) => {
   const errors = [], external = []
   collectErrors(page, errors, external)
   const historical = historicalBackend.initial.created.historical

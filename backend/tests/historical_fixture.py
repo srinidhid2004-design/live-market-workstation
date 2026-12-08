@@ -11,7 +11,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from app.backtest_store import BacktestStore
 from app.migrations import guard_writable_target, validate_schema
 from tests.backtest_fixture import (
     _owned_path, dataset_payload, fixture_evidence, seed_backtest_fixture,
@@ -86,6 +85,7 @@ def create_fixture(path):
     """Use only a generated source and the prior verified disposable-copy migration."""
     network = {"external_network_attempts": 0}
     with deny_external(network):
+        from app.backtest_store import BacktestStore
         from app.historical_yahoo import normalize_history
 
         seed_backtest_fixture(path)
