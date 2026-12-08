@@ -111,13 +111,33 @@ try {
             Expect-Code { Initialize-CiCleanSourceHistory $root $commit } 'ci_history_fetch_failed'
         }
     } finally {
-        [Environment]::SetEnvironmentVariable('GITHUB_ACTIONS',$originalCi,'Process')
-        [Environment]::SetEnvironmentVariable('GITHUB_WORKSPACE',$originalWorkspace,'Process')
+        Set-CiEnvironmentValue 'GITHUB_ACTIONS' $originalCi
+        Set-CiEnvironmentValue 'GITHUB_WORKSPACE' $originalWorkspace
         Restore-Functions
     }
     Assert-Case 'missing runtime fails clearly' {
         $missing = Join-Path $root 'frontend/.cache/never-created-runtime/python.exe'
         Expect-Code { Require-CiRuntime $missing 'node.exe' $root } 'locked_python_unavailable'
+    }
+    Assert-Case 'an absent process environment value is removed rather than restored as an empty string' {
+        $name='LMWS_CI_ENV_RESTORE_TEST';$previous=[Environment]::GetEnvironmentVariable($name,'Process')
+        try {
+            Set-CiEnvironmentValue $name 'constructed'
+            Set-CiEnvironmentValue $name $null
+            if ($null -ne [Environment]::GetEnvironmentVariable($name,'Process')) { throw 'absent_environment_value_not_removed' }
+        } finally { Set-CiEnvironmentValue $name $previous }
+    }
+    Assert-Case 'populated and runtime-supported empty environment values retain their exact state' {
+        $name='LMWS_CI_ENV_RESTORE_TEST';$previous=[Environment]::GetEnvironmentVariable($name,'Process')
+        try {
+            foreach ($value in @('constructed','')) {
+                [Environment]::SetEnvironmentVariable($name,$value,'Process')
+                $expected=[Environment]::GetEnvironmentVariable($name,'Process')
+                Set-CiEnvironmentValue $name 'temporary'
+                Set-CiEnvironmentValue $name $expected
+                if ([Environment]::GetEnvironmentVariable($name,'Process') -cne $expected) { throw 'environment_value_changed_during_restore' }
+            }
+        } finally { Set-CiEnvironmentValue $name $previous }
     }
     Assert-Case 'offline settings propagate and restore' {
         $before = [Environment]::GetEnvironmentVariable('LMWS_TEST_OFFLINE','Process')
@@ -650,6 +670,56 @@ try {
             if ($null -eq $call -or $call.Seconds -ne 600 -or $call.Executable -cne $python -or $call.Directory -cne $rootPath -or ($call.Arguments -join "`n") -cne ($expected -join "`n")) { throw 'lock_install_flags_or_bound_changed' }
         } finally { Set-Item -LiteralPath 'Function:script:Invoke-VerificationStep' -Value $realStep }
     }
+    Assert-Case 'frontend checks retain their selection, offline runner, cwd and bound with the sanitized reporter' {
+        $frontendAst=$runnerAst.Find({param($item)
+            $item -is [Management.Automation.Language.CommandAst] -and
+            $item.GetCommandName() -ceq 'Invoke-VerificationStep' -and
+            $item.Extent.Text -match "^Invoke-VerificationStep 'frontend_checks' "
+        },$true)
+        if ($null -eq $frontendAst) { throw 'frontend_checks_command_missing' }
+        $realStep=(Get-Command Invoke-VerificationStep).ScriptBlock
+        try {
+            $script:frontendInvocation=$null; $checks=@('constructed-one.test.js','constructed-two.test.js')
+            function Invoke-VerificationStep([string]$Name,[string]$Executable,[string[]]$Arguments,[string]$Directory,[int]$Seconds=60) {
+                $script:frontendInvocation=@{Arguments=$Arguments;Directory=$Directory;Seconds=$Seconds}
+            }
+            & ([scriptblock]::Create($frontendAst.Extent.Text))
+            $expected=@('--experimental-vm-modules','--test','--test-reporter',([System.Uri](Join-Path $controller 'scripts/node-test-reporter.cjs')).AbsoluteUri)+$checks
+            if ($script:frontendInvocation.Seconds -ne 180 -or $script:frontendInvocation.Directory -cne (Join-Path $rootPath 'frontend') -or
+                ($script:frontendInvocation.Arguments -join "`n") -cne ($expected -join "`n")) { throw 'frontend_checks_context_or_bound_changed' }
+        } finally { Set-Item -LiteralPath 'Function:script:Invoke-VerificationStep' -Value $realStep }
+    }
+    $nodeSummary=[ordered]@{schema_version=1;kind='summary';tests=2;passed=1;failed=1;cancelled=0;skipped=0;todo=0;duration_ms=12}
+    $nodeFailure=[ordered]@{schema_version=1;kind='failure';test='Constructed failing check';file='frontend/checks/constructed.test.js';line=7;duration_ms=3;category='assertion';message='Expected constructed value';details='AssertionError: Expected constructed value'}
+    function Node-Line($Value) { return 'LMWS_NODE_TEST '+($Value|ConvertTo-Json -Depth 4 -Compress) }
+    try {
+        function Write-Host { param($Object) $script:consoleLines+=([string]$Object) }
+        Assert-Case 'sanitized Node failure and final counts reach the console without raw output' {
+            $script:consoleLines=@()
+            Write-CiFrontendDiagnostics ((Node-Line $nodeFailure)+"`n"+(Node-Line $nodeSummary))
+            if ($script:consoleLines.Count -ne 2 -or $script:consoleLines[0] -cne (Node-Line $nodeFailure)) { throw 'frontend_failure_diagnostic_missing' }
+        }
+        Assert-Case 'frontend diagnostic validation is atomic and rejects private narrative and unknown fields' {
+            foreach ($bad in @('raw test stdout',(Node-Line $nodeFailure)+"`nraw stderr",(Node-Line $nodeFailure))) {
+                $script:consoleLines=@()
+                Expect-Code { Write-CiFrontendDiagnostics $bad } 'frontend_diagnostics_rejected'
+                if ($script:consoleLines.Count) { throw 'unvalidated_diagnostic_was_printed' }
+            }
+            foreach ($field in @('message','details','test')) {
+                foreach ($value in @(('C:'+ [char]92 +'private'),('Auth'+'orization: Bearer constructed'),'NODE_OPTIONS=private','https://example.invalid/',('ghp_'+('x'*30)))) {
+                    $bad=[ordered]@{}; foreach($key in $nodeFailure.Keys){$bad[$key]=$nodeFailure[$key]}; $bad[$field]=$value
+                    Expect-Code { Write-CiFrontendDiagnostics ((Node-Line $bad)+"`n"+(Node-Line $nodeSummary)) } 'frontend_diagnostics_rejected'
+                }
+            }
+            $bad=[ordered]@{};foreach($key in $nodeFailure.Keys){$bad[$key]=$nodeFailure[$key]};$bad.environment='private'
+            Expect-Code { Write-CiFrontendDiagnostics ((Node-Line $bad)+"`n"+(Node-Line $nodeSummary)) } 'frontend_diagnostics_rejected'
+        }
+        Assert-Case 'frontend diagnostics require bounded final counts and at most eight failures' {
+            $bad=[ordered]@{};foreach($key in $nodeSummary.Keys){$bad[$key]=$nodeSummary[$key]};$bad.passed=2
+            Expect-Code { Write-CiFrontendDiagnostics (Node-Line $bad) } 'frontend_diagnostics_rejected'
+            Expect-Code { Write-CiFrontendDiagnostics (((1..9|ForEach-Object{Node-Line $nodeFailure})+(Node-Line $nodeSummary))-join "`n") } 'frontend_diagnostics_rejected'
+        }
+    } finally { Remove-Item -LiteralPath Function:script:Write-Host }
     $diagnosticOwner=New-CiDisposable 'lmw-ci-install-diagnostic-test-' $root
     $priorRootPath=$rootPath
     $priorNative=(Get-Command Invoke-CiNative).ScriptBlock
@@ -679,6 +749,24 @@ try {
                 $summary=[ordered]@{checks=@();warnings=@()}
                 Expect-Code { Invoke-VerificationStep 'install_python_lock' $python @('-m','pip') $root 600 } $dnsCase.Code
                 if ($summary.checks.Count -ne 1 -or $summary.checks[0].status -cne 'failed' -or $summary.checks[0].exit_code -ne 1 -or $script:dnsCalls -ne 1 -or $script:installCalls -ne 1 -or (($summary.warnings -contains 'registry_dns_diagnostic_unavailable') -ne $dnsCase.Warn)) { throw 'install_failure_diagnostic_or_original_failure_changed' }
+            }
+        }
+        function Invoke-CiNative {
+            return [pscustomobject]@{ExitCode=$script:frontendExit;Output=$script:frontendOutput;Error='unretained stderr';Elapsed=1;OwnedClosed=$true}
+        }
+        Assert-Case 'frontend failure diagnostics retain the real nonzero exit and never retry' {
+            $script:frontendExit=1; $script:frontendOutput=(Node-Line $nodeFailure)+"`n"+(Node-Line $nodeSummary)
+            $summary=[ordered]@{checks=@();warnings=@()}
+            Expect-Code { Invoke-VerificationStep 'frontend_checks' $node @('--test') $root 180 } 'check_failed_frontend_checks'
+            if ($summary.checks.Count -ne 1 -or $summary.checks[0].exit_code -ne 1 -or $summary.checks[0].status -cne 'failed' -or $summary.warnings.Count) { throw 'frontend_failure_was_hidden' }
+        }
+        Assert-Case 'missing frontend diagnostics cannot hide an original failure or produce a pass' {
+            $script:frontendOutput=''
+            foreach ($exit in @(1,0)) {
+                $script:frontendExit=$exit; $summary=[ordered]@{checks=@();warnings=@()}
+                $expected='check_failed_frontend_checks';if($exit -eq 0){$expected='frontend_diagnostics_rejected'}
+                Expect-Code { Invoke-VerificationStep 'frontend_checks' $node @('--test') $root 180 } $expected
+                if ($summary.warnings -notcontains 'frontend_diagnostics_rejected') { throw 'missing_diagnostics_not_reported' }
             }
         }
     } finally {

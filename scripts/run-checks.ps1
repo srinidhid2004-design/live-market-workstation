@@ -29,6 +29,49 @@ function Update-CiBrowserReport {
     } catch { $summary.warnings += 'browser_progress_rejected' }
 }
 
+function Write-CiFrontendDiagnostics([string]$Output) {
+    # The custom reporter ignores test stdout/stderr. Validate its bounded
+    # public schema again before copying any diagnostic into the job console.
+    try {
+        $lines = @($Output.Trim() -split '\r?\n')
+        if ($Output.Length -gt 32768 -or $lines.Count -gt 9) { throw 'frontend_diagnostics_rejected' }
+        $validated = @(); $finished = $false
+        foreach ($line in $lines) {
+            if ($finished -or -not $line.StartsWith('LMWS_NODE_TEST ')) { throw 'frontend_diagnostics_rejected' }
+            $row = $line.Substring(15) | ConvertFrom-Json
+            $keys = @('schema_version','kind','tests','passed','failed','cancelled','skipped','todo','duration_ms')
+            if ($row.kind -ceq 'failure') {
+                $keys = @('schema_version','kind','test','file','line','duration_ms','category','message','details')
+                if ($row.category -cnotmatch '^(assertion|offline|timeout|other)$') { throw 'frontend_diagnostics_rejected' }
+                foreach ($field in @('test','message','details')) {
+                    $value = $row.$field
+                    $limit = 300; if ($field -ceq 'details') { $limit = 2000 }
+                    if ($value -isnot [string] -or $value.Length -gt $limit -or $value -match '[\x00-\x1f\x7f{}]' -or
+                        $value -match '(?i)\b[a-z]:[\\/]|\\\\|/(?:Users|home)/|\b(?:https?|wss?|file)://|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|(?:authorization|cookie|token|password|secret|api[_ -]?key)\s*[:=]|\bBearer\s|\b[A-Z][A-Z0-9_]{2,}\s*=') {
+                        throw 'frontend_diagnostics_rejected'
+                    }
+                }
+                if ($null -ne $row.file -and ($row.file -isnot [string] -or $row.file -cnotmatch '^frontend/checks/[A-Za-z0-9_.-]+\.test\.js$')) { throw 'frontend_diagnostics_rejected' }
+                if ($null -ne $row.line -and ($row.line -isnot [ValueType] -or $row.line -is [bool] -or $row.line -lt 1 -or $row.line -gt 1000000 -or $row.line -ne [Math]::Floor($row.line))) { throw 'frontend_diagnostics_rejected' }
+            } elseif ($row.kind -ceq 'summary') {
+                foreach ($field in @('tests','passed','failed','cancelled','skipped','todo')) {
+                    $value = $row.$field
+                    if ($value -isnot [ValueType] -or $value -is [bool] -or $value -lt 0 -or $value -gt 10000 -or $value -ne [Math]::Floor($value)) { throw 'frontend_diagnostics_rejected' }
+                }
+                if ($row.tests -lt 1 -or $row.tests -ne ($row.passed + $row.failed + $row.cancelled + $row.skipped + $row.todo)) { throw 'frontend_diagnostics_rejected' }
+                $finished = $true
+            } else { throw 'frontend_diagnostics_rejected' }
+            if ((@($row.PSObject.Properties.Name | Sort-Object) -join ',') -cne (@($keys | Sort-Object) -join ',') -or $row.schema_version -cne 1) { throw 'frontend_diagnostics_rejected' }
+            if ($null -ne $row.duration_ms -or $row.kind -ceq 'summary') {
+                if ($row.duration_ms -isnot [ValueType] -or $row.duration_ms -is [bool] -or [double]::IsNaN($row.duration_ms) -or $row.duration_ms -lt 0 -or $row.duration_ms -gt 180000) { throw 'frontend_diagnostics_rejected' }
+            }
+            $validated += $line
+        }
+        if (-not $finished) { throw 'frontend_diagnostics_rejected' }
+        foreach ($line in $validated) { Write-Host $line }
+    } catch { throw 'frontend_diagnostics_rejected' }
+}
+
 function Invoke-VerificationStep([string]$Name, [string]$Executable, [string[]]$Arguments, [string]$Directory, [int]$Seconds=60) {
     $watch = [Diagnostics.Stopwatch]::StartNew()
     try {
@@ -47,6 +90,13 @@ function Invoke-VerificationStep([string]$Name, [string]$Executable, [string[]]$
     [IO.File]::WriteAllText((Join-Path $logRoot ($Name + '.log')), ($step.Output + "`n" + $step.Error), (New-Object Text.UTF8Encoding($false)))
     $status = 'passed'; if ($step.ExitCode -ne 0) { $status='failed' }
     $summary.checks += [ordered]@{ name=$Name; status=$status; exit_code=$step.ExitCode; elapsed_seconds=$step.Elapsed }
+    if ($Name -ceq 'frontend_checks') {
+        try { Write-CiFrontendDiagnostics $step.Output }
+        catch {
+            $summary.warnings += 'frontend_diagnostics_rejected'
+            if ($step.ExitCode -eq 0) { throw 'frontend_diagnostics_rejected' }
+        }
+    }
     Write-CiJson $resultPath $summary
     if ($step.ExitCode -ne 0) {
         if ($Name -in @('install_python_lock','install_npm_lock','production_npm_audit') -and ($step.Output + $step.Error) -match 'ENOTFOUND|EAI_AGAIN|11001|Temporary failure in name resolution') { throw 'registry_dns_unavailable' }
@@ -149,7 +199,7 @@ if ($MyInvocation.InvocationName -ne '.') {
         $npmCli = Join-Path (Split-Path -Parent $node) 'node_modules/npm/bin/npm-cli.js'
         if (-not (Test-Path -LiteralPath $npmCli -PathType Leaf)) { throw 'locked_node_npm_unavailable' }
         if ($Stage -eq 'preservation' -or $Stage -eq 'all' -or ($Stage -in @('startup','connection_historical','browser') -and $InstallDependencies)) {
-            [Environment]::SetEnvironmentVariable('LMWS_TEST_OFFLINE',$null,'Process')
+            Set-CiEnvironmentValue 'LMWS_TEST_OFFLINE' $null
             Invoke-DependencySetup
         } elseif ($Stage -ne 'cleanup') { Require-CiRuntime $python $node $rootPath }
         if ($Stage -ne 'cleanup') { Set-CiOffline $controller }
@@ -165,7 +215,7 @@ if ($MyInvocation.InvocationName -ne '.') {
         if ($Stage -eq 'frontend' -or $Stage -eq 'all') {
             $checks = @(Get-ChildItem -LiteralPath (Join-Path $rootPath 'frontend/checks') -Filter '*.test.js' -File | Sort-Object Name | Select-Object -ExpandProperty FullName)
             if (-not $checks.Count) { throw 'frontend_checks_missing' }
-            $null = Invoke-VerificationStep 'frontend_checks' $node (@('--experimental-vm-modules','--test') + $checks) (Join-Path $rootPath 'frontend') 180
+            $null = Invoke-VerificationStep 'frontend_checks' $node (@('--experimental-vm-modules','--test','--test-reporter',([System.Uri](Join-Path $controller 'scripts/node-test-reporter.cjs')).AbsoluteUri) + $checks) (Join-Path $rootPath 'frontend') 180
             Invoke-ProjectCheck 'syntax' $python
             $null = Invoke-VerificationStep 'eslint' $node @($npmCli,'run','lint') (Join-Path $rootPath 'frontend') 120
             $null = Invoke-VerificationStep 'production_build' $node @($npmCli,'run','build') (Join-Path $rootPath 'frontend') 120
@@ -195,7 +245,7 @@ if ($MyInvocation.InvocationName -ne '.') {
         $summary.error_category = $_.Exception.GetBaseException().GetType().Name
     } finally {
         Restore-CiOffline
-        [Environment]::SetEnvironmentVariable('LMWS_TEST_OFFLINE',$priorOffline,'Process')
+        Set-CiEnvironmentValue 'LMWS_TEST_OFFLINE' $priorOffline
         try {
             if ($null -ne $runtimeBefore) { Assert-CiRuntimePreserved $rootPath $runtimeBefore }
             $summary.cleanup = Get-CiPorts

@@ -221,7 +221,7 @@ function Invoke-CleanCheckoutVerification {
         $summary.failure_code=$(if($code -cmatch '^[a-z0-9_]+$'){$code}else{'clean_checkout_failed'})
         $summary.error_category=$_.Exception.GetBaseException().GetType().Name
     } finally {
-        [Environment]::SetEnvironmentVariable('LMWS_CI_TEMP_ROOT',$previousTempRoot,'Process')
+        Set-CiEnvironmentValue 'LMWS_CI_TEMP_ROOT' $previousTempRoot
         # Capture only independently validated progress before the owned checkout
         # is removed, including when the outer native deadline interrupted it.
         if ($checkout -and (Test-Path -LiteralPath $checkout)) {

@@ -136,6 +136,13 @@ function Require-CiRuntime([string]$Python, [string]$Node, [string]$Directory) {
     if (-not @($chrome | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }).Count) { throw 'installed_chrome_unavailable' }
 }
 
+function Set-CiEnvironmentValue([string]$Name, $Value) {
+    # PowerShell otherwise coerces null to an empty string. Newer .NET keeps
+    # empty environment values, so absence must be restored explicitly.
+    if ($null -eq $Value) { [Environment]::SetEnvironmentVariable($Name, [NullString]::Value, 'Process') }
+    else { [Environment]::SetEnvironmentVariable($Name, [string]$Value, 'Process') }
+}
+
 function Set-CiOffline([string]$ControllerRoot) {
     $script:SavedCiEnvironment = @{}
     foreach ($name in @('LMWS_TEST_OFFLINE', 'PYTHONPATH', 'NODE_OPTIONS', 'PYTHONDONTWRITEBYTECODE', 'PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD', 'NO_PROXY', 'GIT_OPTIONAL_LOCKS')) {
@@ -159,7 +166,7 @@ function Set-CiOffline([string]$ControllerRoot) {
 
 function Restore-CiOffline {
     if ($null -ne (Get-Variable SavedCiEnvironment -Scope Script -ErrorAction SilentlyContinue)) {
-        foreach ($name in $script:SavedCiEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $script:SavedCiEnvironment[$name], 'Process') }
+        foreach ($name in $script:SavedCiEnvironment.Keys) { Set-CiEnvironmentValue $name $script:SavedCiEnvironment[$name] }
     }
 }
 
@@ -233,7 +240,7 @@ function Set-CiBrowserEnvironment([string]$Root, [string]$Commit) {
 }
 
 function Restore-CiBrowserEnvironment($Saved) {
-    foreach ($name in $Saved.Keys) { [Environment]::SetEnvironmentVariable($name,$Saved[$name],'Process') }
+    foreach ($name in $Saved.Keys) { Set-CiEnvironmentValue $name $Saved[$name] }
 }
 
 function Assert-CleanSource([string]$Source, [string]$Commit) {
