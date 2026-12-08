@@ -11,7 +11,12 @@ const files = [
 ]
 
 function fixture(operation) {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'lmw-reporter-'))
+  // Hosted Windows temp directories can be exposed through an alias whose
+  // native real path has a different spelling. Build the owned fake checkout
+  // from the canonical temp root so the production reparse guard tests the
+  // fixture itself rather than a runner-provided ancestor alias.
+  const tempRoot = fs.realpathSync.native(path.resolve(os.tmpdir()))
+  const base = fs.mkdtempSync(path.join(tempRoot, 'lmw-reporter-'))
   const root = path.join(base, 'checkout')
   fs.mkdirSync(root)
   for (const file of [...files, 'backend/.venv/Scripts/python.exe']) {
@@ -32,7 +37,7 @@ function fixture(operation) {
     operation({ root, base, output, env, options, config, tests,
       advance: value => { tick += value }, read: () => JSON.parse(fs.readFileSync(output, 'utf8')) })
   } finally {
-    assert.equal(path.dirname(base), path.resolve(os.tmpdir()))
+    assert.equal(path.dirname(base), tempRoot)
     fs.rmSync(base, { recursive: true, force: true })
   }
 }
