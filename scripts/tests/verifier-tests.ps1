@@ -5,6 +5,41 @@ Set-StrictMode -Version 2
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $commit = '437e1c846ffce505bf63eeb7e21849edc1552fdc'
 . (Join-Path $root 'scripts/verify-clean-checkout.ps1') -SourceRepository $root -Commit $commit
+function Get-CiSelectedProjectRuntime([string]$WorkingDirectory, [string]$ControllerRoot) {
+    $separator = [IO.Path]::DirectorySeparatorChar
+    $working = [IO.Path]::GetFullPath($WorkingDirectory).TrimEnd([char[]]'\/')
+    $selected = [IO.Path]::GetFullPath((Invoke-CiGit $working @('rev-parse', '--show-toplevel'))).TrimEnd([char[]]'\/')
+    $controller = [IO.Path]::GetFullPath($ControllerRoot).TrimEnd([char[]]'\/')
+    if ($working -ine $selected) { throw 'selected_project_root_mismatch' }
+    try { $rootItem = Get-Item -LiteralPath $selected -Force -ErrorAction Stop } catch { throw 'selected_project_root_unavailable' }
+    if (-not $rootItem.PSIsContainer -or ($rootItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+        throw 'selected_project_root_reparse_refused'
+    }
+    $selectedCommit = Invoke-CiGit $selected @('rev-parse', 'HEAD')
+    $workflowCommit = [Environment]::GetEnvironmentVariable('LMWS_EXPECTED_COMMIT', 'Process')
+    if ($selectedCommit -cnotmatch '^[0-9a-f]{40}$' -or ($workflowCommit -and ($workflowCommit -cnotmatch '^[0-9a-f]{40}$' -or $selectedCommit -cne $workflowCommit))) {
+        throw 'selected_project_commit_mismatch'
+    }
+    if ($selected -ine $controller) { Assert-CleanSource $selected $selectedCommit }
+
+    $current = $selected
+    $parts = @('backend', '.venv', 'Scripts', 'python.exe')
+    for ($index = 0; $index -lt $parts.Count; $index++) {
+        $current = Join-Path $current $parts[$index]
+        $leaf = $index -eq ($parts.Count - 1)
+        $pathType = if ($leaf) { 'Leaf' } else { 'Container' }
+        if (-not (Test-Path -LiteralPath $current -PathType $pathType)) { throw 'selected_python_unavailable' }
+        try { $item = Get-Item -LiteralPath $current -Force -ErrorAction Stop } catch { throw 'selected_python_unavailable' }
+        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'selected_python_reparse_refused' }
+    }
+    $expected = [IO.Path]::GetFullPath((Join-Path $selected 'backend/.venv/Scripts/python.exe'))
+    try { $resolved = [IO.Path]::GetFullPath((Resolve-Path -LiteralPath $expected -ErrorAction Stop).Path) } catch { throw 'selected_python_unavailable' }
+    if ($resolved -ine $expected -or -not $resolved.StartsWith($selected + $separator, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'selected_python_path_refused'
+    }
+    return [pscustomobject]@{Root=$selected;Python=$resolved;Commit=$selectedCommit}
+}
+$selectedRuntime = Get-CiSelectedProjectRuntime (Get-Location).Path $root
 $saved = @{}
 foreach ($name in @('Invoke-CiGit','Assert-CleanSource','Get-CiPorts','Invoke-CiNative','Write-CiJson','Get-CiFileLinkCount','Remove-CiDisposable','Read-CiBrowserReport')) {
     $saved[$name] = (Get-Command $name -CommandType Function).ScriptBlock
@@ -248,7 +283,14 @@ try {
             if ($null -ne (Read-CiBrowserReport $reportOwner.Path $root 'unused.exe' $commit)) { throw 'missing_report_was_accepted' }
             Expect-Code { Assert-CiBrowserPassed $null } 'browser_report_incomplete'
         }
-        $realPython=Join-Path $root 'backend/.venv/Scripts/python.exe'
+        Assert-Case 'browser validation uses the selected project runtime' {
+            $expectedPython = [IO.Path]::GetFullPath((Join-Path $selectedRuntime.Root 'backend/.venv/Scripts/python.exe'))
+            if ($selectedRuntime.Python -ine $expectedPython -or -not (Test-Path -LiteralPath $selectedRuntime.Python -PathType Leaf)) {
+                throw 'selected_python_validation_failed'
+            }
+            Require-CiRuntime $selectedRuntime.Python $node $selectedRuntime.Root
+        }
+        $realPython = $selectedRuntime.Python
         $unitReport=New-UnitBrowserReport
         Write-CiJson $reportPath $unitReport
         Assert-Case 'browser progress validates its schema and current run context' {
