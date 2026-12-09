@@ -147,6 +147,74 @@ try {
         } finally { Restore-CiOffline }
         if ([Environment]::GetEnvironmentVariable('LMWS_TEST_OFFLINE','Process') -cne $before) { throw 'offline_environment_not_restored' }
     }
+    $topologyOwner=$null;$topologySentinel=$null
+    try {
+        $topologySentinel=New-CiDisposable 'lmw topology adjacent sentinel with spaces-' $root
+        $topologyOwner=New-CiDisposable 'lmw topology run root with spaces-' $root
+        $topologyCheckout=Join-Path $topologyOwner.Path 'checkout with spaces'
+        $null=New-Item -ItemType Directory -Path $topologyCheckout
+        $topologyScratch=New-CiCheckoutScratch $topologyOwner $topologyCheckout
+        Assert-Case 'marked scratch and checkout are sibling paths with spaces' {
+            Assert-CiCheckoutScratchTopology $topologyOwner $topologyCheckout $topologyScratch
+            $ownerPath=[IO.Path]::GetFullPath($topologyOwner.Path).TrimEnd([char[]]'\/')
+            $checkoutPath=[IO.Path]::GetFullPath($topologyCheckout).TrimEnd([char[]]'\/')
+            $scratchPath=[IO.Path]::GetFullPath($topologyScratch.Path).TrimEnd([char[]]'\/')
+            if(-not$ownerPath.Contains(' ')-or-not$checkoutPath.Contains(' ')-or-not$scratchPath.Contains(' ')){throw 'topology_space_path_missing'}
+            if([IO.Path]::GetFullPath((Split-Path -Parent $checkoutPath)).TrimEnd([char[]]'\/')-ine$ownerPath-or[IO.Path]::GetFullPath((Split-Path -Parent $scratchPath)).TrimEnd([char[]]'\/')-ine$ownerPath){throw 'topology_not_siblings'}
+        }
+        Assert-Case 'scratch containing checkout is refused' {
+            Expect-Code {Assert-CiCheckoutScratchTopology $topologyOwner $topologyCheckout $topologyOwner}'scratch_contains_checkout_refused'
+        }
+        Assert-Case 'scratch inside checkout and equality are refused' {
+            Expect-Code {Assert-CiCheckoutScratchTopology $topologyOwner $topologyOwner.Path $topologyScratch}'scratch_inside_checkout_refused'
+            $equal=[pscustomobject]@{Path=$topologyCheckout;Token='unused'}
+            Expect-Code {Assert-CiCheckoutScratchTopology $topologyOwner $topologyCheckout $equal}'checkout_scratch_equal_refused'
+        }
+        Assert-Case 'scratch ownership marker is exact and required' {
+            $marker=Join-Path $topologyScratch.Path '.lmw-owned-disposable'
+            [IO.File]::Delete($marker)
+            try {Expect-Code {Assert-CiCheckoutScratchTopology $topologyOwner $topologyCheckout $topologyScratch}'scratch_ownership_unconfirmed'}
+            finally {[IO.File]::WriteAllText($marker,$topologyScratch.Token)}
+            [IO.File]::WriteAllText($marker,'wrong-token')
+            try {Expect-Code {Assert-CiCheckoutScratchTopology $topologyOwner $topologyCheckout $topologyScratch}'scratch_ownership_unconfirmed'}
+            finally {[IO.File]::WriteAllText($marker,$topologyScratch.Token)}
+        }
+        Assert-Case 'separator-bounded common-prefix siblings are valid' {
+            $commonCheckout=Join-Path $topologyOwner.Path 'checkout'
+            $null=New-Item -ItemType Directory -Path $commonCheckout
+            $previous=[Environment]::GetEnvironmentVariable('LMWS_CI_TEMP_ROOT','Process')
+            try {
+                Set-CiEnvironmentValue 'LMWS_CI_TEMP_ROOT' $topologyOwner.Path
+                $commonScratch=New-CiDisposable 'checkout-copy with spaces-' $commonCheckout
+            } finally {Set-CiEnvironmentValue 'LMWS_CI_TEMP_ROOT' $previous}
+            Assert-CiCheckoutScratchTopology $topologyOwner $commonCheckout $commonScratch
+        }
+        Assert-Case 'nested child disposable stays below scratch and outside checkout' {
+            $previous=[Environment]::GetEnvironmentVariable('LMWS_CI_TEMP_ROOT','Process')
+            $child=$null
+            try {
+                Set-CiEnvironmentValue 'LMWS_CI_TEMP_ROOT' $topologyScratch.Path
+                $child=New-CiDisposable 'nested child with spaces-' $topologyCheckout
+                $childPath=[IO.Path]::GetFullPath($child.Path)
+                $scratchPath=[IO.Path]::GetFullPath($topologyScratch.Path).TrimEnd([char[]]'\/')
+                $checkoutPath=[IO.Path]::GetFullPath($topologyCheckout).TrimEnd([char[]]'\/')
+                if(-not$childPath.StartsWith($scratchPath+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)-or$childPath.StartsWith($checkoutPath+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'nested_child_topology_invalid'}
+            } finally {
+                if($null-ne$child-and(Test-Path -LiteralPath $child.Path)){Remove-CiDisposable $child}
+                Set-CiEnvironmentValue 'LMWS_CI_TEMP_ROOT' $previous
+            }
+        }
+        Assert-Case 'cleanup refuses its root boundary and preserves an adjacent sentinel' {
+            $invalid=[pscustomobject]@{Path=$topologyOwner.Path;Token=$topologyOwner.Token;Base=$topologyOwner.Path}
+            Expect-Code {Remove-CiDisposable $invalid}'disposable_cleanup_boundary_refused'
+            Remove-CiDisposable $topologyOwner
+            if((Test-Path -LiteralPath $topologyOwner.Path)-or-not(Test-Path -LiteralPath $topologySentinel.Path)){throw 'topology_cleanup_crossed_boundary'}
+            $topologyOwner=$null
+        }
+    } finally {
+        if($null-ne$topologyOwner-and(Test-Path -LiteralPath $topologyOwner.Path)){Remove-CiDisposable $topologyOwner}
+        if($null-ne$topologySentinel-and(Test-Path -LiteralPath $topologySentinel.Path)){Remove-CiDisposable $topologySentinel}
+    }
     $node = (Get-Command node.exe -ErrorAction Stop).Source
     Assert-Case 'native link metadata confirms an independent file' {
         $owned=New-CiDisposable 'lmw-ci-link-test-' $root
@@ -319,6 +387,7 @@ try {
     $script:scenario = ''
     $script:cloneCalled = $false
     $script:lastOwned = $null
+    $script:topologyObserved = $false
     $transportFailure='LMWS_BACKEND_TEST '+([ordered]@{schema_version=1;kind='failure';test='test_ci_project.ConstructedCase.test_hosted_failure';category='failure'}|ConvertTo-Json -Compress)
     $transportSummary='LMWS_BACKEND_TEST '+([ordered]@{schema_version=1;kind='summary';tests=3;failures=1;errors=0;skipped=2;expected_failures=0;unexpected_successes=0;duration_seconds=73.7}|ConvertTo-Json -Compress)
     $script:cleanBackendDiagnostics=$transportFailure+"`nprivate traceback narrative`n"+$transportSummary
@@ -369,6 +438,16 @@ try {
             return [pscustomobject]@{ ExitCode=0; Elapsed=0 }
         }
         if ($Arguments -contains 'fsck') { return [pscustomobject]@{ExitCode=$(if($script:scenario -eq 'fsck_failure'){1}else{0});Elapsed=0;Output=''} }
+        $scratch=[Environment]::GetEnvironmentVariable('LMWS_CI_TEMP_ROOT','Process')
+        $ownedRoot=[IO.Path]::GetFullPath((Split-Path -Parent $Directory)).TrimEnd([char[]]'\/')
+        $checkoutPath=[IO.Path]::GetFullPath($Directory).TrimEnd([char[]]'\/')
+        if(-not$scratch){throw 'child_scratch_missing'}
+        $scratchPath=[IO.Path]::GetFullPath($scratch).TrimEnd([char[]]'\/')
+        if([IO.Path]::GetFullPath((Split-Path -Parent $scratchPath)).TrimEnd([char[]]'\/')-ine$ownedRoot-or
+            $scratchPath-ieq$checkoutPath-or$scratchPath.StartsWith($checkoutPath+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)-or
+            $checkoutPath.StartsWith($scratchPath+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)-or
+            -not(Test-Path -LiteralPath (Join-Path $scratchPath '.lmw-owned-disposable') -PathType Leaf)){throw 'child_scratch_topology_invalid'}
+        $script:topologyObserved=$true
         $target = Join-Path $Directory 'frontend/.cache/ci-results'
         $null = New-Item -ItemType Directory -Path $target -Force
         $payload = [ordered]@{ tested_commit=$commit; status='passed'; checks=@(); cleanup=$null; warnings=@() }
@@ -408,9 +487,10 @@ try {
         if ($result.status -cne 'failed' -or $script:cloneCalled) { throw 'unrelated_listener_not_refused' }
     }
     Assert-Case 'successful checkout removed' {
-        $script:scenario = 'success'; $script:lastOwned = $null
+        $script:scenario = 'success'; $script:lastOwned = $null; $script:topologyObserved=$false
+        $beforeTempRoot=[Environment]::GetEnvironmentVariable('LMWS_CI_TEMP_ROOT','Process')
         $result = Invoke-CleanCheckoutVerification $root $commit
-        if ($result.status -cne 'passed' -or -not $script:lastOwned -or (Test-Path -LiteralPath $script:lastOwned)) { throw 'success_cleanup_failed' }
+        if ($result.status -cne 'passed' -or -not$script:topologyObserved -or [Environment]::GetEnvironmentVariable('LMWS_CI_TEMP_ROOT','Process') -cne $beforeTempRoot -or -not $script:lastOwned -or (Test-Path -LiteralPath $script:lastOwned)) { throw 'success_cleanup_failed' }
     }
     Assert-Case 'a helper pin without explicit overlay opt-in refuses before cloning' {
         $script:scenario='success';$script:cloneCalled=$false

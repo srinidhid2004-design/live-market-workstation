@@ -187,6 +187,38 @@ function Restore-CiReviewedBackendHelper([string]$Checkout, $Overlay, [byte[]]$O
     Assert-CiReviewedCheckout $Checkout $null
 }
 
+function Assert-CiCheckoutScratchTopology($Owned, [string]$Checkout, $Scratch) {
+    $separator = [IO.Path]::DirectorySeparatorChar
+    $ownedPath = [IO.Path]::GetFullPath($Owned.Path).TrimEnd([char[]]'\/')
+    $checkoutPath = [IO.Path]::GetFullPath($Checkout).TrimEnd([char[]]'\/')
+    $scratchPath = [IO.Path]::GetFullPath($Scratch.Path).TrimEnd([char[]]'\/')
+    if ($checkoutPath -ieq $scratchPath) { throw 'checkout_scratch_equal_refused' }
+    if ($checkoutPath.StartsWith($scratchPath + $separator,[StringComparison]::OrdinalIgnoreCase)) { throw 'scratch_contains_checkout_refused' }
+    if ($scratchPath.StartsWith($checkoutPath + $separator,[StringComparison]::OrdinalIgnoreCase)) { throw 'scratch_inside_checkout_refused' }
+    if ([IO.Path]::GetFullPath((Split-Path -Parent $checkoutPath)).TrimEnd([char[]]'\/') -ine $ownedPath -or
+        [IO.Path]::GetFullPath((Split-Path -Parent $scratchPath)).TrimEnd([char[]]'\/') -ine $ownedPath) {
+        throw 'checkout_scratch_sibling_required'
+    }
+    foreach ($entry in @(@{Path=$ownedPath;Token=$Owned.Token;Code='run_root_ownership_unconfirmed'},
+            @{Path=$scratchPath;Token=$Scratch.Token;Code='scratch_ownership_unconfirmed'})) {
+        $item = Get-Item -LiteralPath $entry.Path -Force -ErrorAction Stop
+        if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw $entry.Code }
+        $marker = Join-Path $entry.Path '.lmw-owned-disposable'
+        if (-not (Test-Path -LiteralPath $marker -PathType Leaf) -or [IO.File]::ReadAllText($marker) -cne $entry.Token) { throw $entry.Code }
+    }
+}
+
+function New-CiCheckoutScratch($Owned, [string]$Checkout) {
+    $previous = [Environment]::GetEnvironmentVariable('LMWS_CI_TEMP_ROOT','Process')
+    $scratch = $null
+    try {
+        Set-CiEnvironmentValue 'LMWS_CI_TEMP_ROOT' $Owned.Path
+        $scratch = New-CiDisposable 'lmw-ci-scratch-' $Checkout
+    } finally { Set-CiEnvironmentValue 'LMWS_CI_TEMP_ROOT' $previous }
+    Assert-CiCheckoutScratchTopology $Owned $Checkout $scratch
+    return $scratch
+}
+
 function Invoke-CleanCheckoutVerification {
     param([string]$SourceRepository, [string]$Commit, [string]$BasePython = '',
         [string]$ControllerRoot = (Split-Path -Parent $PSScriptRoot),
@@ -201,6 +233,7 @@ function Invoke-CleanCheckoutVerification {
         checks=@(); cleanup=$null; failure_code=$null; error_category=$null; warnings=@(); browser_report=$null; backend_helper_overlay=$null }
     $owned = $null
     $checkout = $null
+    $scratch = $null
     $overlayOriginalBytes = $null
     $overlayRestored = $false
     $script:CiRuntimeCleanupConfirmed = $false
@@ -252,10 +285,11 @@ function Invoke-CleanCheckoutVerification {
             if ($null -ne $summary.backend_helper_overlay) { $summary.warnings += 'reviewed_backend_helper_overlay' }
         }
         if (-not (Test-Path -LiteralPath (Join-Path $checkout 'scripts/run-checks.ps1'))) { $summary.warnings += 'external_controller_for_base_commit' }
+        $scratch = New-CiCheckoutScratch $owned $checkout
         $shell = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
         $arguments = @('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',(Join-Path $controller 'scripts/run-checks.ps1'),'-Root',$checkout,'-Stage',$CheckStage,'-InstallDependencies','-RequirePrivateDataAbsent')
         if ($BasePython) { $arguments += @('-BasePython',$BasePython) }
-        [Environment]::SetEnvironmentVariable('LMWS_CI_TEMP_ROOT',$owned.Path,'Process')
+        Set-CiEnvironmentValue 'LMWS_CI_TEMP_ROOT' $scratch.Path
         $checks = Invoke-CiNative $shell $arguments $checkout 900
         Assert-CiReviewedCheckout $checkout $summary.backend_helper_overlay
         $inside = Join-Path $checkout 'frontend/.cache/ci-results/verification-summary.json'
