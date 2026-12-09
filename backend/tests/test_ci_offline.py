@@ -61,10 +61,11 @@ class OfflineBoundaryTests(unittest.TestCase):
 
     def test_child_environment_reasserts_both_guards_and_preserves_options(self):
         result = guard.child_environment({"KEEP": "yes", "PYTHONPATH": "existing", "NODE_OPTIONS": "--trace-warnings"})
+        paths = result["PYTHONPATH"].split(os.pathsep)
         self.assertEqual(result["KEEP"], "yes")
         self.assertEqual(result["LMWS_TEST_OFFLINE"], "1")
-        self.assertIn(str(GUARD), result["PYTHONPATH"])
-        self.assertIn("existing", result["PYTHONPATH"])
+        self.assertIn(str(Path(guard.__file__).resolve().parent), paths)
+        self.assertIn("existing", paths)
         self.assertIn("node.cjs", result["NODE_OPTIONS"])
         self.assertIn("--trace-warnings", result["NODE_OPTIONS"])
 
