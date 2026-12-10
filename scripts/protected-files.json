@@ -11,8 +11,8 @@
       "git_blob": "46768d3e4cb12ec98849068a3bb18c2ef751df39"
     },
     "AI-USE.md": {
-      "canonical_sha256": "867e6a41f7637643f50ec97c215b7c0dbfbdb219131e88d16a2406105578ba31",
-      "git_blob": "a9552475b02dc3d4a8d43274453dbdf7905680bd"
+      "canonical_sha256": "bad520208001f81bbe4cdaf24c3c39d16524ad51284031720897355aba9466a9",
+      "git_blob": "602be378caf0bfa7fe4933b1091a5522c13f38ca"
     },
     "backend/app/migrations.py": {
       "canonical_sha256": "954b5a0ad291db2f1fd4da5e8a46a458f0e4ea4c76af7ee8a2018d21d400cf36",

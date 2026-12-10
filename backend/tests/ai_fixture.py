@@ -75,7 +75,7 @@ def _application(*, live: bool, guard_network: bool):
     application = create_app(provider=source, database_path=database, paper_database_path=database,
         backtest_database_path=database, paper_market_mode="constructed", clock=lambda: source.now,
         ai_provider=ai_provider)
-    network = {"external_network_attempts": 0}
+    network = {"external_network_attempts": 0, "audio_route_invocations": 0}
     original_lifespan = application.router.lifespan_context
     original_connect, original_connect_ex = socket.socket.connect, socket.socket.connect_ex
 
@@ -111,6 +111,12 @@ def _application(*, live: bool, guard_network: bool):
                 manager_ex.stop(); manager.stop()
 
     application.router.lifespan_context = lifespan
+
+    @application.middleware("http")
+    async def count_audio_route(request, call_next):
+        if request.method == "POST" and request.url.path == "/api/ai/audio/session":
+            network["audio_route_invocations"] += 1
+        return await call_next(request)
 
     @application.get("/api/ai-fixture/evidence")
     async def evidence():

@@ -140,3 +140,94 @@ aiTest('mocked decision, checked skip, grounded chat, actual chart vision, and a
   expect(errors).toEqual([])
   expect(external).toEqual([])
 })
+
+aiTest('one audio click creates one route and provider call while lifecycle guards prevent extras', async ({
+  aiBackend: _fixture, context, page, request,
+}) => {
+  const errors = [], external = [], audioRequests = []
+  let trackStops = 0
+  collect(page, errors, external)
+  context.on('request', requestValue => {
+    const url = new URL(requestValue.url())
+    if (url.hostname === '127.0.0.1' && url.pathname === '/api/ai/audio/session') {
+      audioRequests.push(requestValue.method())
+    }
+  })
+  await context.exposeFunction('__lmwsRecordTrackStop', () => { trackStops += 1 })
+  await context.addInitScript(() => {
+    window.__lmwsDelayMicrophone = false
+    window.__lmwsResolveMicrophone = null
+    window.__lmwsGetUserMediaCalls = 0
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: {
+      getUserMedia: async () => {
+        window.__lmwsGetUserMediaCalls += 1
+        if (window.__lmwsDelayMicrophone) {
+          await new Promise(resolve => { window.__lmwsResolveMicrophone = resolve })
+        }
+        return { getTracks: () => [{ stop: () => { window.__lmwsRecordTrackStop() } }] }
+      },
+    } })
+  })
+  await api(request, 'post', '/api/paper/accounts', {
+    request_id: `ai-audio-count-${randomUUID()}`, name: 'AI audio count account', initial_cash: '1000',
+    source: 'constructed_ai_execution', data_mode: 'constructed', symbol: 'AAPL',
+  }, 201)
+  await api(request, 'post', '/api/ai-fixture/advance')
+  await page.goto('/')
+  const assistant = page.getByRole('region', { name: 'AI Trading Assistant' })
+  const connect = assistant.getByRole('button', { name: 'Connect', exact: true })
+  const disconnect = assistant.getByRole('button', { name: 'Disconnect', exact: true })
+
+  await page.evaluate(() => { window.__lmwsDelayMicrophone = true })
+  await connect.click()
+  await expect(assistant.getByText('connecting', { exact: true }).first()).toBeVisible()
+  await expect(connect).toBeDisabled()
+  await expect.poll(() => page.evaluate(() => window.__lmwsGetUserMediaCalls)).toBe(1)
+  await connect.dispatchEvent('click')
+  expect(await page.evaluate(() => window.__lmwsGetUserMediaCalls)).toBe(1)
+  expect(audioRequests).toEqual([])
+  expect(await api(request, 'get', '/api/ai-fixture/evidence')).toMatchObject({
+    audio_route_invocations: 0, provider_calls: [],
+  })
+
+  await disconnect.click()
+  await page.evaluate(() => {
+    window.__lmwsDelayMicrophone = false
+    window.__lmwsResolveMicrophone()
+  })
+  await expect(assistant.getByText('disconnected', { exact: true })).toBeVisible()
+  await expect.poll(() => trackStops).toBe(1)
+  expect(audioRequests).toEqual([])
+  expect(await api(request, 'get', '/api/ai-fixture/evidence')).toMatchObject({
+    audio_route_invocations: 0, provider_calls: [],
+  })
+
+  await connect.click()
+  await expect(assistant.getByText('connected', { exact: true }).first()).toBeVisible()
+  expect(audioRequests).toEqual(['POST'])
+  expect(await api(request, 'get', '/api/ai-fixture/evidence')).toMatchObject({
+    audio_route_invocations: 1, provider_calls: ['audio'],
+  })
+  await disconnect.click()
+  await expect(assistant.getByText('disconnected', { exact: true })).toBeVisible()
+  await expect.poll(() => trackStops).toBe(2)
+  expect(audioRequests).toEqual(['POST'])
+  expect(await api(request, 'get', '/api/ai-fixture/evidence')).toMatchObject({
+    audio_route_invocations: 1, provider_calls: ['audio'],
+  })
+
+  await connect.click()
+  await expect(assistant.getByText('connected', { exact: true }).first()).toBeVisible()
+  expect(audioRequests).toEqual(['POST', 'POST'])
+  expect(await api(request, 'get', '/api/ai-fixture/evidence')).toMatchObject({
+    audio_route_invocations: 2, provider_calls: ['audio', 'audio'],
+  })
+  await page.getByRole('button', { name: 'Open replay', exact: true }).click()
+  await expect.poll(() => trackStops).toBe(3)
+  await expect.poll(() => audioRequests).toEqual(['POST', 'POST'])
+  expect(await api(request, 'get', '/api/ai-fixture/evidence')).toMatchObject({
+    audio_route_invocations: 2, provider_calls: ['audio', 'audio'],
+  })
+  expect(errors).toEqual([])
+  expect(external).toEqual([])
+})

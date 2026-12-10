@@ -160,6 +160,14 @@ def _output_text(payload: object) -> str:
     return texts[0]
 
 
+def _validated_freeform_text(text: str) -> str:
+    normalized = text.replace("\r\n", "\n")
+    if (not 1 <= len(text) <= 2_000 or not text.strip() or "\r" in normalized
+            or any(character != "\n" and not character.isprintable() for character in normalized)):
+        raise ProviderFailure("invalid_response")
+    return text
+
+
 class OpenAIHTTPProvider:
     """Direct OpenAI HTTPS adapter; enabled only by explicit factory use."""
 
@@ -181,7 +189,8 @@ class OpenAIHTTPProvider:
     def _headers(self) -> dict[str, str]:
         return {"Authorization": "Bearer " + self._api_key}
 
-    async def _request(self, url: str, *, json_body=None, files=None, timeout=20) -> httpx.Response:
+    async def _request(self, url: str, *, json_body=None, files=None, timeout=20,
+            success_statuses: tuple[int, ...] = (200,)) -> httpx.Response:
         async def send(client):
             return await client.post(url, json=json_body, files=files, headers=self._headers(), timeout=timeout)
         try:
@@ -194,7 +203,7 @@ class OpenAIHTTPProvider:
             raise ProviderFailure("provider_timeout") from None
         except httpx.HTTPError:
             raise ProviderFailure("provider_unavailable") from None
-        if response.status_code != 200:
+        if response.status_code not in success_statuses:
             raise ProviderFailure("provider_unavailable")
         if len(response.content) > MAX_RESPONSE_BYTES:
             raise ProviderFailure("invalid_response")
@@ -241,9 +250,7 @@ class OpenAIHTTPProvider:
             content=[{"type": "input_text", "text": json.dumps({"question": question, "grounding": grounding},
                 sort_keys=True, separators=(",", ":"))}],
         )
-        if not 1 <= len(text) <= 2_000 or not text.isprintable():
-            raise ProviderFailure("invalid_response")
-        return text
+        return _validated_freeform_text(text)
 
     async def vision(self, image_data_url: str, metadata: Mapping[str, object]) -> str:
         text = await self._responses(
@@ -255,9 +262,7 @@ class OpenAIHTTPProvider:
                 {"type": "input_image", "image_url": image_data_url},
             ],
         )
-        if not 1 <= len(text) <= 2_000 or not text.isprintable():
-            raise ProviderFailure("invalid_response")
-        return text
+        return _validated_freeform_text(text)
 
     async def exchange_sdp(self, offer: str, instructions: str) -> dict[str, object]:
         session = {
@@ -269,7 +274,7 @@ class OpenAIHTTPProvider:
         response = await self._request(REALTIME_URL, files={
             "sdp": (None, offer, "application/sdp"),
             "session": (None, json.dumps(session, separators=(",", ":")), "application/json"),
-        }, timeout=15)
+        }, timeout=15, success_statuses=(200, 201))
         answer = response.text
         if not answer.startswith("v=0") or len(answer) > 65_536:
             raise ProviderFailure("invalid_response")
