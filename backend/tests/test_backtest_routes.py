@@ -69,7 +69,7 @@ class BacktestRouteTests(unittest.IsolatedAsyncioTestCase):
             create_app(backtest_database_path=self.source)]
         endpoints = [("GET", "/api/backtests/datasets"), ("POST", "/api/backtests/datasets/import"),
             ("GET", "/api/backtests"), ("POST", "/api/backtests"), ("GET", "/api/backtests/1"),
-            *[("GET", "/api/backtests/1/" + kind) for kind in ("decisions", "orders", "fills", "equity")]]
+            *[("GET", "/api/backtests/1/" + kind) for kind in ("candles", "decisions", "orders", "fills", "equity")]]
         for app in cases:
             client = await self.client(app)
             self.assertIsNone(app.state.backtest_store)
@@ -114,7 +114,7 @@ class BacktestRouteTests(unittest.IsolatedAsyncioTestCase):
         client = await self.client()
         dataset = await self.imported(client)
         run = (await client.post("/api/backtests", json=self.request(dataset))).json()
-        for kind, count in (("decisions", 11), ("orders", 4), ("fills", 3), ("equity", 11)):
+        for kind, count in (("candles", 11), ("decisions", 11), ("orders", 4), ("fills", 3), ("equity", 11)):
             rows, cursor = [], None
             while True:
                 response = await client.get(f"/api/backtests/{run['run_id']}/{kind}",
@@ -129,7 +129,14 @@ class BacktestRouteTests(unittest.IsolatedAsyncioTestCase):
                     break
                 self.assertLessEqual(len(rows), count)
             self.assertEqual(len(rows), count)
-        for path in ("/api/backtests/datasets", "/api/backtests", f"/api/backtests/{run['run_id']}/equity"):
+        candles = (await client.get(f"/api/backtests/{run['run_id']}/candles")).json()
+        self.assertEqual(candles["dataset_id"], dataset["dataset_id"])
+        self.assertTrue(all(item["run_id"] == run["run_id"] for item in candles["items"]))
+        self.assertEqual(candles["items"][0]["open_dec"], "12")
+        self.assertEqual(candles["items"][0]["chart_open"], 12.0)
+        self.assertTrue(candles["items"][0]["is_complete"])
+        for path in ("/api/backtests/datasets", "/api/backtests", f"/api/backtests/{run['run_id']}/candles",
+                f"/api/backtests/{run['run_id']}/equity"):
             for query in ("limit=0", "limit=101", "limit=true", "limit=1.5", "limit=1&limit=2",
                     "cursor=-1", "cursor=9223372036854775808", "url=unsupported", "x=" + "a" * 2049):
                 response = await client.get(path + "?" + query)
@@ -163,7 +170,7 @@ class BacktestRouteTests(unittest.IsolatedAsyncioTestCase):
             response = await client.post("/api/backtests", json=self.request(dataset, **changes))
             self.assertEqual(response.status_code, 422, response.text)
         self.assertEqual(self.counts(), (1, 11, 0, 0, 0, 0, 0))
-        for path in ("/api/backtests/999", *["/api/backtests/999/" + kind for kind in ("decisions", "orders", "fills", "equity")]):
+        for path in ("/api/backtests/999", *["/api/backtests/999/" + kind for kind in ("candles", "decisions", "orders", "fills", "equity")]):
             response = await client.get(path)
             self.assertEqual(response.status_code, 404, response.text)
             self.assertEqual(response.json()["detail"]["code"], "not_found")

@@ -1,6 +1,6 @@
 export const backtestLabel = 'Historical backtest \u2014 simulated'
 export const defaultBacktestSettings = Object.freeze({ short_window: '5', long_window: '20', initial_cash: '10000', entry_quantity: '10' })
-export const backtestPages = ['equity', 'decisions', 'orders', 'fills']
+export const backtestPages = ['candles', 'equity', 'decisions', 'orders', 'fills']
 const hashPattern = /^[a-f0-9]{64}$/
 const idPattern = /^[1-9]\d{0,18}$/
 
@@ -76,6 +76,50 @@ export function backtestCurvePoints(rows) {
     drawdown.push({ time, value: row.chart_drawdown_value })
   }
   return { equity, drawdown }
+}
+
+export function backtestMarketChart(candles, decisions) {
+  const price = []
+  const short = []
+  const long = []
+  const markers = []
+  const byIndex = new Map()
+  for (const row of candles) {
+    const time = Date.parse(row.timestamp_utc) / 1000
+    const end = Date.parse(row.end_time_utc) / 1000
+    const availableAt = Date.parse(row.available_at_utc) / 1000
+    const values = [row.chart_open, row.chart_high, row.chart_low, row.chart_close]
+    if (!Number.isInteger(row.candle_index) || row.candle_index < 0 || byIndex.has(row.candle_index) || ![1, true].includes(row.is_complete)
+      || !Number.isFinite(time) || !Number.isFinite(end) || !Number.isFinite(availableAt) || !(time < end && end <= availableAt)
+      || values.some(value => !Number.isFinite(value))
+      || row.chart_low > Math.min(row.chart_open, row.chart_close)
+      || row.chart_high < Math.max(row.chart_open, row.chart_close)
+      || (price.length && time <= price.at(-1).time)) throw new Error('Historical price chart unavailable')
+    byIndex.set(row.candle_index, { time, availableAt })
+    price.push({ time, open: row.chart_open, high: row.chart_high, low: row.chart_low, close: row.chart_close })
+  }
+  let previousDecision = -1
+  for (const row of decisions) {
+    if (!Number.isInteger(row.candle_index) || row.candle_index <= previousDecision
+      || !['none', 'up', 'down', 'warmup'].includes(row.signal)) throw new Error('Historical indicator chart unavailable')
+    previousDecision = row.candle_index
+    const candle = byIndex.get(row.candle_index)
+    if (!candle) continue
+    if (Date.parse(row.signal_time_utc) / 1000 !== candle.availableAt) throw new Error('Historical indicator chart unavailable')
+    for (const [field, destination] of [['chart_short_sma', short], ['chart_long_sma', long]]) {
+      if (row[field] !== null && row[field] !== undefined) {
+        if (!Number.isFinite(row[field])) throw new Error('Historical indicator chart unavailable')
+        destination.push({ time: candle.time, value: row[field] })
+      }
+    }
+    if (row.signal === 'up' || row.signal === 'down') {
+      const upward = row.signal === 'up'
+      markers.push({ time: candle.time, position: upward ? 'belowBar' : 'aboveBar',
+        color: upward ? '#7258b3' : '#b45612', shape: upward ? 'arrowUp' : 'arrowDown',
+        text: upward ? 'Upward crossover' : 'Downward crossover' })
+    }
+  }
+  return { price, short, long, markers }
 }
 
 export function initialBacktestView() {
@@ -237,7 +281,7 @@ export function createBacktestRequests({ fetcher = globalThis.fetch, receive = (
       if (body.run_id !== run.run_id || !Array.isArray(body.items) || body.items.length > 100 || !pageCursor(body.next_cursor)
         || body.items.some(row => row.run_id !== run.run_id || (row.dataset_id != null && row.dataset_id !== run.dataset.dataset_id))) throw new Error('Mismatched history')
       const items = more ? [...state.pages[kind], ...body.items] : body.items
-      const key = kind === 'equity' ? 'candle_index' : kind === 'decisions' ? 'decision_id' : kind === 'orders' ? 'order_id' : 'fill_id'
+      const key = ['candles', 'equity'].includes(kind) ? 'candle_index' : kind === 'decisions' ? 'decision_id' : kind === 'orders' ? 'order_id' : 'fill_id'
       if (items.length > 10000 || new Set(items.map(row => row[key])).size !== items.length || (cursor && body.next_cursor === cursor)) throw new Error('Invalid history cursor')
       emit({ pages: { ...state.pages, [kind]: items }, cursors: { ...state.cursors, [kind]: body.next_cursor },
         pageNotices: { ...state.pageNotices, [kind]: '' } })

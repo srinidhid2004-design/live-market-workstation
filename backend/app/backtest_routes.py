@@ -149,6 +149,11 @@ def backtest_router(store):
         configured = require()
         return await _call(configured.decisions, run_id, **_query(request, page=True))
 
+    @router.get("/{run_id}/candles")
+    async def candles(run_id: str, request: Request):
+        configured = require()
+        return await _call(configured.candles, run_id, **_query(request, page=True))
+
     @router.get("/{run_id}/orders")
     async def orders(run_id: str, request: Request):
         configured = require()

@@ -260,7 +260,7 @@ class BacktestStoreTests(unittest.TestCase):
             candle["candle_index"] -= 1
         selected = self.store.import_dataset(dataset)
         run = self.store.run(self.request(selected))
-        for name, count in (("decisions", 11), ("orders", 4), ("fills", 3), ("equity", 11)):
+        for name, count in (("candles", 11), ("decisions", 11), ("orders", 4), ("fills", 3), ("equity", 11)):
             items, cursor = [], None
             while True:
                 page = getattr(self.store, name)(run["run_id"], limit=1, cursor=cursor)
@@ -270,6 +270,14 @@ class BacktestStoreTests(unittest.TestCase):
                 if cursor is None:
                     break
             self.assertEqual(len(items), count)
+        candles = self.store.candles(run["run_id"])["items"]
+        self.assertEqual(candles[-1]["candle_index"], 10)
+        self.assertEqual(candles[0]["open_dec"], "12")
+        self.assertEqual(candles[0]["chart_open"], 12.0)
+        self.assertTrue(all(candle["is_complete"] for candle in candles))
+        decisions = self.store.decisions(run["run_id"])["items"]
+        self.assertIsNone(decisions[0]["chart_short_sma"])
+        self.assertEqual(decisions[1]["chart_short_sma"], 11.5)
         self.assertEqual(self.store.equity(run["run_id"], limit=1)["next_cursor"], "0")
         self.assertEqual(self.store.runs(dataset_id=selected["dataset_id"])["items"], [run])
         self.assertEqual(self.store.runs(request_id=str(uuid4()))["items"], [])

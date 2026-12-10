@@ -474,7 +474,13 @@ class BacktestStore:
                         item[field] = str(item[field])
                 if table == "backtest_decisions":
                     item["information"] = json.loads(item.pop("information_json"))
-                    item["short_sma"], item["long_sma"] = _exact(_fraction(row, "short_sma")), _exact(_fraction(row, "long_sma"))
+                    short_sma, long_sma = _fraction(row, "short_sma"), _fraction(row, "long_sma")
+                    item["short_sma"], item["long_sma"] = _exact(short_sma), _exact(long_sma)
+                    item["chart_short_sma"] = None if short_sma is None else float(short_sma)
+                    item["chart_long_sma"] = None if long_sma is None else float(long_sma)
+                    if any(value is not None and not math.isfinite(value)
+                            for value in (item["chart_short_sma"], item["chart_long_sma"])):
+                        raise BacktestUnavailable()
                     item["display"] = {key: _number_text(_fraction(row, key)) for key in ("short_sma", "long_sma")}
                 elif table == "backtest_fills":
                     item["average_cost_after"] = _exact(_fraction(row, "average_cost_after"))
@@ -499,6 +505,31 @@ class BacktestStore:
 
     def decisions(self, run_id, **page):
         return self._children(run_id, "backtest_decisions", "decision_id", **page)
+
+    def candles(self, run_id, *, limit=100, cursor=None):
+        """Return the immutable saved candles selected by a saved simulated run."""
+        identity, (limit, cursor) = _id(run_id), self._page(limit, cursor)
+        with self._connection() as db:
+            run = self._run_dto(db, identity)
+            dataset_id = _id(run["dataset_id"])
+            rows = db.execute("""SELECT * FROM historical_candles WHERE dataset_id=?
+                AND candle_index>? ORDER BY candle_index LIMIT ?""",
+                (dataset_id, cursor, limit + 1)).fetchall()
+            items = []
+            for row in rows[:limit]:
+                item = dict(row)
+                item["run_id"] = str(identity)
+                item["dataset_id"] = str(dataset_id)
+                item["is_complete"] = row["is_complete"] == 1
+                if not item["is_complete"]:
+                    raise BacktestUnavailable()
+                for name in ("open", "high", "low", "close"):
+                    item["chart_" + name] = float(parse_decimal(row[name + "_dec"]))
+                    if not math.isfinite(item["chart_" + name]):
+                        raise BacktestUnavailable()
+                items.append(item)
+            return {"run_id": str(identity), "dataset_id": str(dataset_id), "items": items,
+                "next_cursor": str(rows[limit - 1]["candle_index"]) if len(rows) > limit else None}
 
     def orders(self, run_id, **page):
         return self._children(run_id, "backtest_orders", "order_id", **page)

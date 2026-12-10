@@ -1,29 +1,40 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { createChart, LineSeries, LineStyle } from 'lightweight-charts'
+import { CandlestickSeries, createChart, createSeriesMarkers, LineSeries, LineStyle } from 'lightweight-charts'
 import {
-  backtestCurvePoints, backtestDatasetEvidence, backtestDisplay, backtestExact, backtestLabel, backtestPages, createBacktestRequests,
+  backtestCurvePoints, backtestDatasetEvidence, backtestDisplay, backtestExact, backtestLabel, backtestMarketChart, backtestPages, createBacktestRequests,
   defaultBacktestSettings, initialBacktestView, validateBacktestSettings,
 } from '../backtestView.js'
+import { indicatorColors } from '../indicatorView.js'
 
 const view = ref(initialBacktestView())
 const draft = ref({ ...defaultBacktestSettings })
 const errors = ref({})
 const chartHost = ref(null)
 const chartNotice = ref('')
+const historicalChartHost = ref(null)
+const historicalChartNotice = ref('')
 const client = createBacktestRequests({ receive: state => { view.value = state } })
 let active = true
 let chart
 let series
 let drawdownSeries
-let observer
+let equityObserver
+let historicalChart
+let candleSeries
+let shortSeries
+let longSeries
+let crossoverMarkers
+let historicalObserver
+let historicalChartElement
 const summary = computed(() => view.value.run?.summary)
 const counts = computed(() => view.value.run?.counts ?? {})
-const titles = { equity: 'Simulated backtest equity and drawdown', decisions: 'Simulated backtest decisions', orders: 'Simulated backtest orders', fills: 'Simulated backtest fills' }
+const titles = { candles: 'Saved immutable candlesticks', equity: 'Simulated backtest equity and drawdown', decisions: 'Simulated backtest decisions', orders: 'Simulated backtest orders', fills: 'Simulated backtest fills' }
 const amount = key => backtestDisplay(summary.value?.display?.[key])
 const rowAmount = (row, key) => backtestDisplay(row.display?.[key] ?? row[`${key}_dec`])
 const settings = computed(() => view.value.run?.settings)
 const datasetEvidence = computed(() => backtestDatasetEvidence(view.value.dataset))
+const visibleCrossoverCounts = ref({ up: 0, down: 0 })
 const inputLabels = { short_window: 'Short SMA window', long_window: 'Long SMA window', initial_cash: 'Starting cash (USD)', entry_quantity: 'Entry quantity (whole shares)' }
 const statuses = { running: 'Running', completed: 'Completed', failed: 'Failed' }
 
@@ -49,8 +60,8 @@ async function drawEquity() {
       series = chart.addSeries(LineSeries, { color: '#14595b', lineWidth: 3, priceFormat: { type: 'price', precision: 2, minMove: 0.01 } })
       drawdownSeries = chart.addSeries(LineSeries, { color: '#884422', lineWidth: 2, lineStyle: LineStyle.Dashed,
         priceFormat: { type: 'percent', precision: 6, minMove: 0.000001 } }, 1)
-      observer = new ResizeObserver(entries => { if (chart && entries[0]) chart.applyOptions({ width: entries[0].contentRect.width }) })
-      observer.observe(chartHost.value)
+      equityObserver = new ResizeObserver(entries => { if (chart && entries[0]) chart.applyOptions({ width: entries[0].contentRect.width }) })
+      equityObserver.observe(chartHost.value)
     }
     series.setData(points.equity)
     drawdownSeries.setData(points.drawdown)
@@ -61,13 +72,74 @@ async function drawEquity() {
   }
 }
 
+function destroyHistoricalChart() {
+  historicalObserver?.disconnect()
+  historicalObserver = undefined
+  historicalChart?.remove()
+  historicalChart = undefined
+  historicalChartElement = undefined
+  candleSeries = undefined
+  shortSeries = undefined
+  longSeries = undefined
+  crossoverMarkers = undefined
+  visibleCrossoverCounts.value = { up: 0, down: 0 }
+}
+
+async function drawHistoricalPrices() {
+  const runId = view.value.run?.run_id
+  await nextTick()
+  if (!active || view.value.run?.run_id !== runId) return
+  const host = historicalChartHost.value
+  if (!datasetEvidence.value.historical || !host) {
+    destroyHistoricalChart()
+    historicalChartNotice.value = ''
+    return
+  }
+  try {
+    const data = backtestMarketChart(view.value.pages.candles, view.value.pages.decisions)
+    if (!data.price.length) {
+      destroyHistoricalChart()
+      historicalChartNotice.value = ''
+      return
+    }
+    if (historicalChart && historicalChartElement !== host) destroyHistoricalChart()
+    if (!historicalChart) {
+      historicalChart = createChart(host, { width: host.clientWidth || 800, height: 390,
+        layout: { attributionLogo: false, background: { color: '#ffffff' }, textColor: '#142d30' },
+        grid: { vertLines: { color: '#eaf1ef' }, horzLines: { color: '#eaf1ef' } },
+        timeScale: { timeVisible: true, secondsVisible: false } })
+      candleSeries = historicalChart.addSeries(CandlestickSeries, { upColor: '#167561', downColor: '#a23c3c',
+        wickUpColor: '#167561', wickDownColor: '#a23c3c', borderVisible: false, priceLineVisible: false })
+      shortSeries = historicalChart.addSeries(LineSeries, { color: indicatorColors.short, lineWidth: 2, priceLineVisible: false, lastValueVisible: false })
+      longSeries = historicalChart.addSeries(LineSeries, { color: indicatorColors.long, lineWidth: 2, priceLineVisible: false, lastValueVisible: false })
+      crossoverMarkers = createSeriesMarkers(candleSeries, [])
+      historicalObserver = new ResizeObserver(entries => { if (historicalChart && entries[0]) historicalChart.applyOptions({ width: entries[0].contentRect.width }) })
+      historicalObserver.observe(host)
+      historicalChartElement = host
+    }
+    candleSeries.setData(data.price)
+    shortSeries.setData(data.short)
+    longSeries.setData(data.long)
+    crossoverMarkers.setMarkers(data.markers)
+    historicalChart.timeScale().fitContent()
+    visibleCrossoverCounts.value = data.markers.reduce((counts, marker) => ({ ...counts,
+      [marker.shape === 'arrowUp' ? 'up' : 'down']: counts[marker.shape === 'arrowUp' ? 'up' : 'down'] + 1 }), { up: 0, down: 0 })
+    historicalChartNotice.value = ''
+  } catch {
+    destroyHistoricalChart()
+    historicalChartNotice.value = 'The saved historical price/SMA chart is unavailable. Exact saved candles and decisions remain readable through their bounded evidence pages.'
+  }
+}
+
 watch(() => [view.value.run?.run_id, view.value.pages.equity], drawEquity, { deep: true })
+watch(() => [view.value.run?.run_id, view.value.pages.candles, view.value.pages.decisions], drawHistoricalPrices, { deep: true })
 onMounted(() => client.loadDatasets())
 onBeforeUnmount(() => {
   active = false
   client.dispose()
-  observer?.disconnect()
+  equityObserver?.disconnect()
   chart?.remove()
+  destroyHistoricalChart()
 })
 </script>
 
@@ -187,6 +259,22 @@ onBeforeUnmount(() => {
       <p v-if="counts.unfilled_orders">Final order remains unfilled: <strong>no_next_candle</strong>. No final close fill or forced liquidation was created.</p>
       <p v-if="view.run.status === 'completed' && !counts.orders">No strategy orders were created. Warm-up or hold/wait decisions remain in the decision history.</p>
       <p v-if="view.run.dataset.candle_count < settings.long_window">Insufficient history for the long SMA: {{ view.run.dataset.candle_count }} completed candles are available; {{ settings.long_window }} are required. Warm-up decisions remain recorded.</p>
+      <figure v-if="datasetEvidence.historical && view.pages.candles.length" class="historical-chart-evidence">
+        <figcaption><strong>Saved AAPL price, SMA and crossover evidence.</strong> Candles are immutable saved Yahoo daily OHLC; SMA lines and markers are the saved simulated run decisions.</figcaption>
+        <div class="source-labels" aria-label="Historical chart source and mode">
+          <strong>{{ datasetEvidence.origin }}</strong><strong>{{ datasetEvidence.state }}</strong>
+        </div>
+        <div class="chart-legend" aria-label="Historical chart legend">
+          <span><i class="legend-swatch short-sma"></i>SMA {{ settings.short_window }}</span>
+          <span><i class="legend-swatch long-sma"></i>SMA {{ settings.long_window }}</span>
+          <span>▲ Upward crossover</span><span>▼ Downward crossover</span>
+        </div>
+        <p class="no-lookahead-label"><strong>Completed candles only.</strong> A crossover signal can fill only at a later candle's open — never on the signal candle or from future information.</p>
+        <p>Visible crossover markers: {{ visibleCrossoverCounts.up }} upward / {{ visibleCrossoverCounts.down }} downward.</p>
+        <div ref="historicalChartHost" class="historical-price-chart" aria-hidden="true"></div>
+      </figure>
+      <p v-if="datasetEvidence.historical && historicalChartNotice">{{ historicalChartNotice }}</p>
+      <p>Showing {{ view.pages.candles.length }} of {{ backtestDisplay(view.run.dataset.candle_count) }} saved immutable candles. History is loaded in bounded pages.</p>
       <figure v-show="view.pages.equity.length">
         <figcaption>Simulated close-equity and drawdown curves. Top pane: equity in USD, solid line. Bottom pane: drawdown in percent, dashed line. Equivalent values appear in the equity and drawdown table below.</figcaption>
         <div ref="chartHost" class="equity-chart" aria-hidden="true"></div>
@@ -250,6 +338,15 @@ th, td { text-align: left; vertical-align: top; padding: 0.5rem; border-bottom: 
 caption { text-align: left; font-weight: 700; padding-block: 0.5rem; }
 summary { cursor: pointer; padding-block: 0.6rem; font-weight: 600; }
 .equity-chart { height: 350px; width: 100%; }
+.historical-price-chart { height: 390px; width: 100%; }
+.historical-chart-evidence { padding: 0.85rem; border: 1px solid #b9cfca; background: #fbfdfc; }
+.source-labels, .chart-legend { display: flex; flex-wrap: wrap; gap: 0.6rem 1.25rem; margin-block: 0.65rem; }
+.source-labels strong { padding: 0.35rem 0.55rem; border-radius: 0.25rem; background: #e2f0ed; }
+.no-lookahead-label { padding: 0.55rem; border-left: 0.3rem solid #14595b; background: #eef6f4; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.legend-swatch { display: inline-block; width: 1.5rem; height: 0.2rem; }
+.short-sma { background: #7258b3; }
+.long-sma { background: #b45612; }
 figure { margin: 1rem 0; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .history-controls { margin-block: 0.5rem; }

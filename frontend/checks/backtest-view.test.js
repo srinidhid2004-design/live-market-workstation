@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { backtestCurvePoints, backtestDatasetEvidence, backtestDisplay, backtestExact, createBacktestRequests, defaultBacktestSettings, validateBacktestSettings } from '../src/backtestView.js'
+import { backtestCurvePoints, backtestDatasetEvidence, backtestDisplay, backtestExact, backtestMarketChart, createBacktestRequests, defaultBacktestSettings, validateBacktestSettings } from '../src/backtestView.js'
 
 const hash = 'a'.repeat(64)
 const provenance = 'b'.repeat(64)
@@ -30,7 +30,7 @@ function routes(override = () => undefined) {
     if (parsed.pathname === '/api/backtests' && options.method === 'POST') return response(saved, 201)
     if (parsed.pathname === '/api/backtests') return response({ items: parsed.searchParams.get('dataset_id') === '2' ? [] : [saved], next_cursor: null })
     if (parsed.pathname === '/api/backtests/1') return response(saved)
-    const match = parsed.pathname.match(/^\/api\/backtests\/(\d+)\/(equity|decisions|orders|fills)$/)
+    const match = parsed.pathname.match(/^\/api\/backtests\/(\d+)\/(candles|equity|decisions|orders|fills)$/)
     if (match) return response(emptyPage(match[1]))
     throw new Error('Unexpected local test request')
   }
@@ -314,7 +314,7 @@ function mixedRoutes(override = () => undefined) {
     if (parsed.pathname === '/api/backtests') return response({ items: [parsed.searchParams.get('dataset_id') === '3' ? historicalSaved : saved], next_cursor: null })
     if (parsed.pathname === '/api/backtests/1') return response(saved)
     if (parsed.pathname === '/api/backtests/3') return response(historicalSaved)
-    const match = parsed.pathname.match(/^\/api\/backtests\/(1|3)\/(equity|decisions|orders|fills)$/)
+    const match = parsed.pathname.match(/^\/api\/backtests\/(1|3)\/(candles|equity|decisions|orders|fills)$/)
     if (match) {
       const [runId, kind] = match.slice(1)
       const row = { run_id: runId, dataset_id: runId, candle_index: 0,
@@ -492,4 +492,36 @@ test('equity/drawdown curves render server-owned coordinates without deriving fi
   }
   assert.throws(() => backtestCurvePoints([rows[1], rows[0]]), /Curve data unavailable/)
   assert.throws(() => backtestCurvePoints([rows[0], rows[0]]), /Curve data unavailable/)
+})
+
+test('saved historical candles and saved run decisions project exact server-owned chart coordinates', () => {
+  const candles = [
+    { candle_index: 0, timestamp_utc: '2025-01-02T14:30:00Z', end_time_utc: '2025-01-02T21:00:00Z', available_at_utc: '2025-01-02T21:00:00Z', is_complete: 1, chart_open: 100, chart_high: 103, chart_low: 99, chart_close: 102 },
+    { candle_index: 1, timestamp_utc: '2025-01-03T14:30:00Z', end_time_utc: '2025-01-03T21:00:00Z', available_at_utc: '2025-01-03T21:00:00Z', is_complete: 1, chart_open: 102, chart_high: 105, chart_low: 101, chart_close: 104 },
+    { candle_index: 2, timestamp_utc: '2025-01-06T14:30:00Z', end_time_utc: '2025-01-06T21:00:00Z', available_at_utc: '2025-01-06T21:00:00Z', is_complete: 1, chart_open: 104, chart_high: 105, chart_low: 97, chart_close: 98 },
+  ]
+  const decisions = [
+    { candle_index: 0, signal_time_utc: candles[0].available_at_utc, chart_short_sma: null, chart_long_sma: null, signal: 'warmup' },
+    { candle_index: 1, signal_time_utc: candles[1].available_at_utc, chart_short_sma: 103, chart_long_sma: 102, signal: 'up' },
+    { candle_index: 2, signal_time_utc: candles[2].available_at_utc, chart_short_sma: 101, chart_long_sma: 102, signal: 'down' },
+  ]
+  const projected = backtestMarketChart(candles, decisions)
+  const times = candles.map(row => Date.parse(row.timestamp_utc) / 1000)
+  assert.deepEqual(projected.price, candles.map((row, index) => ({ time: times[index], open: row.chart_open, high: row.chart_high, low: row.chart_low, close: row.chart_close })))
+  assert.deepEqual(projected.short, [{ time: times[1], value: 103 }, { time: times[2], value: 101 }])
+  assert.deepEqual(projected.long, [{ time: times[1], value: 102 }, { time: times[2], value: 102 }])
+  assert.deepEqual(projected.markers.map(row => [row.time, row.position, row.shape, row.text]), [
+    [times[1], 'belowBar', 'arrowUp', 'Upward crossover'],
+    [times[2], 'aboveBar', 'arrowDown', 'Downward crossover'],
+  ])
+  assert.deepEqual(backtestMarketChart([], decisions), { price: [], short: [], long: [], markers: [] })
+  assert.deepEqual(backtestMarketChart(candles.slice(0, 2), decisions).markers.map(row => row.text), ['Upward crossover'])
+  assert.throws(() => backtestMarketChart([{ ...candles[0], chart_open: '100' }], []), /price chart unavailable/)
+  assert.throws(() => backtestMarketChart([{ ...candles[0], is_complete: 0 }], []), /price chart unavailable/)
+  assert.throws(() => backtestMarketChart([{ ...candles[0], end_time_utc: candles[0].timestamp_utc }], []), /price chart unavailable/)
+  assert.throws(() => backtestMarketChart([{ ...candles[0], available_at_utc: '2025-01-02T20:59:59Z' }], []), /price chart unavailable/)
+  assert.throws(() => backtestMarketChart([{ ...candles[0], chart_low: 103 }], []), /price chart unavailable/)
+  assert.throws(() => backtestMarketChart(candles, [{ ...decisions[1], signal_time_utc: candles[0].available_at_utc }]), /indicator chart unavailable/)
+  assert.throws(() => backtestMarketChart(candles, [{ ...decisions[1], chart_short_sma: '103' }]), /indicator chart unavailable/)
+  assert.throws(() => backtestMarketChart(candles, [decisions[1], decisions[1]]), /indicator chart unavailable/)
 })
