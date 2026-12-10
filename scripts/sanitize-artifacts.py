@@ -49,7 +49,8 @@ ERROR_CATEGORIES = frozenset({"readiness", "timeout", "fixture", "teardown", "as
 IO_MARKERS = frozenset({"backend_started", "backend_ready", "backend_stopped", "connection_refused",
     "connection_reset", "readiness_failure", "external_blocked"})
 HARNESS_FILES = frozenset({"frontend/tests/backend-service.js", "frontend/tests/backtest.spec.js",
-    "frontend/tests/historical-backtest.spec.js", "backend/tests/historical_fixture.py"})
+    "frontend/tests/historical-backtest.spec.js", "frontend/tests/ai-assistant.spec.js",
+    "backend/tests/historical_fixture.py", "backend/tests/ai_fixture.py"})
 BROWSER_UNSAFE_TEXT = re.compile(
     r"(?i)(?:\b(?:https?|wss?|file)://|[{}]|\b(?:quoteResponse|raw_payload|provider_payload)\b|"
     r"\b(?:authorization|cookie|set-cookie|token|password|api[_ -]?key|access[_ -]?token|secret)\s*[:=]|"
@@ -60,6 +61,7 @@ ENVIRONMENT_ASSIGNMENT = re.compile(r"\b[A-Z][A-Z0-9_]{2,}\s*=")
 BACKEND_APPS = frozenset({"app.main:app", "tests.market_feed_demo:create_demo_app",
     "tests.replay_fixture:create_replay_test_app", "tests.backtest_fixture:create_backtest_test_app",
     "tests.historical_fixture:create_historical_test_app", "tests.paper_fixture:create_paper_test_app",
+    "tests.ai_fixture:create_ai_test_app",
     "tests.pnl_fixture:create_pnl_test_app", "tests.indicator_fixture:create_indicator_test_app",
     "tests.range_fixture:create_range_test_app", "other"})
 PROBE_CATEGORIES = frozenset({"no_probe", "ready", "ECONNREFUSED", "ECONNRESET", "EACCES", "ETIMEDOUT",

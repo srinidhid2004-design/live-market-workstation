@@ -13,6 +13,7 @@ const applications = new Set([
   'tests.replay_fixture:create_replay_test_app',
   'tests.backtest_fixture:create_backtest_test_app',
   'tests.historical_fixture:create_historical_test_app',
+  'tests.ai_fixture:create_ai_test_app',
   'tests.paper_fixture:create_paper_test_app', 'tests.pnl_fixture:create_pnl_test_app',
   'tests.indicator_fixture:create_indicator_test_app',
   'tests.range_fixture:create_range_test_app',

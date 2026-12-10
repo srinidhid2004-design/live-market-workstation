@@ -10,6 +10,9 @@ from typing import NotRequired, cast
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from starlette.datastructures import QueryParams
 
+from .ai_provider import AIProvider, UnavailableAIProvider
+from .ai_routes import ai_router
+from .ai_service import AIService
 from .backtest_routes import backtest_router
 from .backtest_store import BacktestStore, BacktestUnavailable
 from .candles import MINUTE
@@ -89,6 +92,7 @@ def create_app(
     paper_database_path: Path | None = None,
     paper_market_mode: str | None = None,
     backtest_database_path: Path | None = None,
+    ai_provider: AIProvider | None = None,
 ) -> FastAPI:
     paper_store = None
     if paper_database_path is not None:
@@ -123,6 +127,10 @@ def create_app(
     application.state.backtest_store = backtest_store
     application.include_router(backtest_router(backtest_store))
     application.state.paper_streams = paper_streams
+    ai_service = AIService(provider=ai_provider or UnavailableAIProvider(),
+        backtest_store=backtest_store, paper_streams=paper_streams)
+    application.state.ai_service = ai_service
+    application.include_router(ai_router(ai_service))
     if paper_database_path is not None:
         @application.middleware("http")
         async def paper_correlation(request: Request, call_next):

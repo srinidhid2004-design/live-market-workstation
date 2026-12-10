@@ -245,7 +245,7 @@ else:
         throw ('check_failed_' + $Name)
     }
     if ($Name -ceq 'playwright_chrome') {
-        $expectedTests = 15
+        $expectedTests = 17
         if ($Stage -ceq 'connection_historical') { $expectedTests = 5 }
         Assert-CiBrowserPassed $summary.browser_report $expectedTests
     }

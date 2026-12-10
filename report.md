@@ -1,144 +1,122 @@
-# Assignment 4 Part 2 — Indicators, Simulated Trading, P&L, and Backtesting
+# Assignment 4 Part 3 — Integrated AI Trading Assistant
 
-Status: implementation, deterministic verification, and the compliant final silent in-application demonstration are complete. The assessed source is verified on the feature branch; publication of this corrective documentation commit and the authorized merge remain pending at the time of writing. Canvas upload remains manual.
+Status: the Part 4.3 implementation, deterministic verification, bounded live-provider evidence, and compliant 55.910-second in-application demonstration are complete. The assessed implementation commit passed both hosted Windows jobs. Publication of this documentation commit, the authorized merge, and the final main-branch workflow remain required before the repository is considered final. Canvas upload remains manual.
 
 - Public repository: <https://github.com/srinidhid2004-design/live-market-workstation>
-- Assessed implementation commit: [`51f74810b4249a23e0723701a6a924c1696dcd36`](https://github.com/srinidhid2004-design/live-market-workstation/commit/51f74810b4249a23e0723701a6a924c1696dcd36)
-- Assessed implementation workflow: [Windows deterministic checks #10](https://github.com/srinidhid2004-design/live-market-workstation/actions/runs/48495159547)
-- Silent in-application demonstration video: [finaldemo4.2.mp4](https://drive.google.com/file/d/1sIGHZ32LG2VjqWnPzBfXDxUvLDTaL6MC/view?usp=sharing) (45.8 seconds)
+- Assessed implementation commit: [`58cae98c58e00edbf66802b1df9a8f995701df5d`](https://github.com/srinidhid2004-design/live-market-workstation/commit/58cae98c58e00edbf66802b1df9a8f995701df5d)
+- Assessed hosted workflow: [Windows deterministic checks #17](https://github.com/srinidhid2004-design/live-market-workstation/actions/runs/48554523525)
+- Final demonstration video: [Video Project 3.mp4](https://drive.google.com/file/d/145CD_HF9d86P036DgE7taN0c4IXkne6b/view?usp=sharing) (55.910 seconds)
+- Published Prompt 10B live-evidence checkpoint: [`0f3d8cb95466d269f9485842b947134da8109497`](https://github.com/srinidhid2004-design/live-market-workstation/commit/0f3d8cb95466d269f9485842b947134da8109497)
 
 ## Completion summary
 
-Part 4.2 adds deterministic AAPL indicators, simulated manual trading and accounting, and sequential historical backtesting to the Part 4.1 Vue/FastAPI workstation. The interface displays two configurable simple moving averages (SMAs), confirmed crossover markers, simulated accounts, orders, fills, cash, positions, realized and unrealized P&L, and saved backtest trades, equity, percentage return, and drawdown.
+Part 4.3 adds one focused AAPL AI Trading Assistant to the existing Vue/FastAPI market workstation. It provides a strict model decision, a Python-checked simulated action or safe skip, bounded grounded chat, interpretation of actual rendered chart pixels, and user-started two-way browser audio. The live provider is OpenAI; deterministic tests and GitHub Actions inject a fake provider and block application-provider network access.
 
-All trading is simulated. The application has no broker connection, cannot place a real order, gives no financial advice, and makes no profitability claim. Part 4.3 model, agent, Decision API, chat, and automated-trading features are not included.
+All trading is simulated. The application has no broker connection, cannot place a real order, does not control real money, gives no financial advice, and makes no profitability claim. The model never receives authority to choose a symbol, quantity, price, order type, fill, or accounting result.
 
 ## Architecture and design decisions
 
-- Python owns candle interpretation, exact indicator calculations, order validation, simulated execution, accounting, and backtest sequencing. Vue renders server results and rejects stale responses; it does not recalculate SMA, crossover, P&L, return, or drawdown.
-- Part 4.2 controls and results use bounded HTTP operations. The existing market and replay WebSockets remain unchanged.
-- Exact `Decimal`/`Fraction` values are authoritative. Currency rounding is display-only, so a rounded value cannot create a crossover, alter a fill, or change accounting.
-- Stable request IDs are resolved before version or pending-order checks. A position version advances only on a fill; the broader account state version also records accepted, rejected, marking, and archival events.
-- Manual-account state and disposable backtest state are separate. Reset archives an account and preserves its orders, fills, and P&L history.
-- The original Part 4.1 recording remains a protected read-only schema-1 database. Part 4.2 storage is enabled only through an explicit validated schema-2 database; normal startup never migrates the protected recording.
-- Backtests use immutable datasets and separate ledgers. A saved run is reproducible from its dataset identity, settings, engine version, decisions, orders, fills, and equity rows.
+- FastAPI owns provider selection, sanitized context construction, strict response parsing, context-version checks, crossover/risk validation, and safe failure codes. Vue renders results and initiates requests only after explicit user actions.
+- Python remains authoritative for completed-candle SMA state, simulated-account versions, orders, fills, cash, positions, realized/unrealized P&L, and next-eligible-observation execution. An accepted AI action reuses the existing idempotent `PaperStore.action` path; the AI layer contains no alternate accounting or fill logic.
+- Normal startup installs an unavailable provider and never reads a key. Tests inject a deterministic fake. Live mode requires the explicit flag, backend-only key, and separately configured Responses, vision, and Realtime model names.
+- Decision requests use one provider call with zero automatic retry and a strict JSON schema allowing only `buy`, `sell`, or `hold`, a concise explanation, and confidence from 0 through 1.
+- Chat, vision, and audio are read-only. Vision receives actual PNG bytes from the rendered Lightweight Charts canvas. Audio uses browser WebRTC through a backend SDP exchange; raw audio is not stored.
+- A monotonic audio-generation guard makes repeated Connect actions inert while setup is pending and retires late microphone promises. Disconnect, failure, and unmount stop every acquired track and close the peer connection.
 
-The detailed contracts are in the [implementation plan](https://github.com/srinidhid2004-design/live-market-workstation/blob/51f74810b4249a23e0723701a6a924c1696dcd36/docs/part-4-2-implementation-plan.md) and [design pipeline](https://github.com/srinidhid2004-design/live-market-workstation/blob/51f74810b4249a23e0723701a6a924c1696dcd36/docs/design-pipeline.md).
+The detailed implementation contract is in the [design pipeline](docs/design-pipeline.md#prompt-10a-minimum-integrated-part-43-core), and the chronological evidence is in [verification](docs/verification.md#prompt-10b-bounded-live-openai-verification).
 
-## SMA and crossover behavior
+## Exact model context by capability
 
-For a window of `n`, the confirmed SMA is the exact arithmetic mean of the latest `n` completed candle closes. Missing minutes are not synthesized. Completed candles with partial coverage may contribute, and the coverage remains visible. Warm-up rows report an unavailable value rather than inventing data.
+| Capability | Model and information supplied | Allowed result | Application authority |
+| --- | --- | --- | --- |
+| Checked decision | `gpt-6.2-sol`; one versioned saved AAPL daily completed candle, Yahoo historical/static source labels, SMA 5/20 values and side/crossover, immutable dataset/candle identities, and a bounded simulated-account snapshot | Strict `buy`/`sell`/`hold`, concise explanation, confidence 0–1 | Python may submit exactly one simulated share only after every independent check |
+| Grounded chat | `gpt-6.2-sol`; the same bounded market/account facts, latest bot result, and at most five recent simulated orders/fills | Bounded explanatory text | None; chat has no action tool |
+| Chart vision | `gpt-6.2-sol`; actual rendered PNG bytes plus sanitized AAPL, source/mode, cutoff, and SMA metadata | Bounded chart explanation | None; vision cannot trade |
+| Live audio | `gpt-realtime-2.1`; compact saved-workstation/account grounding and the browser SDP offer | SDP answer, audible read-only explanation, and session-safe transcript events | None; audio cannot trade |
 
-Crossovers compare the full-precision short and long SMA values:
+The saved historical signal and current disposable account are deliberately separate. The market portion is an immutable **Yahoo Finance historical snapshot / historical static** daily dataset. The writable execution stream is visibly **constructed** and every account result is simulated. No Yahoo request was made during Prompt 10B or Prompt 10C.
 
-- The first non-equal comparison establishes `above` or `below` but does not emit a signal.
-- Equality retains the previous known side.
-- A change from below to above emits an upward crossover; above to below emits a downward crossover.
-- A forming candle contributes no confirmed SMA, retained-side change, crossover marker, or strategy order. Part 4.2 intentionally has no provisional forming-candle preview.
+## SMA, model decision, and application validation
 
-The constructed closes `13, 10, 7, 13, 19, 7, 1` with SMA windows 2 and 3 produced:
+The accepted live context used the completed AAPL candle at `2025-12-31T14:30:00Z`, available after its completed session at `2025-12-31T21:00:00Z`:
 
-| Candle | SMA 2 | SMA 3 | Retained side | Crossover |
-| ---: | ---: | ---: | --- | --- |
-| 1 | Unavailable | Unavailable | Unset | None |
-| 2 | 11.5 | Unavailable | Unset | None |
-| 3 | 8.5 | 10 | Below | None |
-| 4 | 10 | 10 | Below | None |
-| 5 | 16 | 13 | Above | Upward |
-| 6 | 13 | 13 | Above | None |
-| 7 | 4 | 9 | Below | Downward |
+- close: `271.8599853515625`
+- SMA 5: `273.18199462890625`
+- SMA 20: `275.472497558593755`
+- retained side: `below`
+- completed-candle crossover signal: `none`
+- calculation policy: `completed_candles_only`
 
-The independent oracle, one batch calculation, and calculation after every revealed prefix matched exactly. A later revision affected only prefixes in which it had been revealed. An eighth forming candle changed none of the seven confirmed rows. The [constructed SMA image](https://github.com/srinidhid2004-design/live-market-workstation/blob/51f74810b4249a23e0723701a6a924c1696dcd36/docs/evidence/09f-constructed-sma.png) is supporting static evidence; the final video visibly demonstrates candlesticks, SMA 5/20, and crossover markers inside the running Vue application over the saved real Yahoo AAPL snapshot.
+BUY is eligible only for an upward completed-candle crossover, enough simulated cash, no pending order, and current context/account versions. SELL is eligible only for a downward crossover, an available simulated share, no pending order, and current versions. HOLD, model/SMA disagreement, malformed/refused/incomplete output, provider timeout/unavailability, stale context, duplicate request, missing execution evidence, or an account-service conflict skips safely.
 
-## Simulated execution and accounting assumptions
+The live model returned **hold** with confidence **0.94** and explained that SMA 5 was below SMA 20 but no crossover existed and there was no position to sell. Python therefore reported validation `skipped`, action `skipped`, and reason `model_hold`. The disposable account remained cash **1000.00**, position **0 AAPL**, realized P&L **0.00**, unrealized P&L **0.00**, with no order or fill. A HOLD was accepted as the truthful result; no retry was made to force BUY or SELL.
 
-The manual account is AAPL/USD, whole shares, long-only, with no borrowing, margin, short selling, fees, slippage, spread, dividends, taxes, or interest. A new account begins with $1,000. Only one manual order may be pending for an account, and a close stores its accepted quantity. Hold and wait create no order.
+## Grounded chat, actual-image vision, and live audio
 
-An accepted order fills completely at the next eligible observed price after submission. It cannot fill from an already revealed observation, a future observation, a late correction to the past, or stale/unusable evidence. Live or constructed manual evidence is subject to the documented 120-second receipt-relative freshness rule; replay uses its logical receipt-order clock instead of current wall time.
+The single final chat question asked what data and safety checks affected the simulated decision. The answer stayed within the supplied saved Yahoo historical candle/SMA facts, the flat $1,000 simulated account, the no-broker boundary, and the one-share simulated execution policy. It did not claim a live quote or place an order.
 
-Average cost remains unchanged on a partial sale. Realized P&L is recognized on sells; unrealized P&L uses the latest eligible completed-candle mark. Equity is cash plus market value, and total P&L is realized plus unrealized, which also equals equity minus initial cash.
+The single final vision request used actual captured pixels from the Vue candlestick chart. The separately labeled constructed one-minute view contained one visible `100.00` mark at the `2026-11-09T14:30:00Z` cutoff. The model correctly said that one mark was insufficient to establish a trend, calculate SMA 5/20, or identify a crossover. Vision caused no account change.
 
-The known constructed sequence matched the independent accounting reference, SQLite rows, API, and Vue:
+The final Realtime session was created by exactly one Connect action. The UI reached `connected` with the microphone active. The student asked aloud, “What is the current AAPL SMA signal, and is any real money involved?” and confirmed hearing the response. The assistant described the saved signal as none/neutral and distinguished the read-only historical snapshot from live data. The application kept **Simulated only — no broker or real money** visible. One Disconnect ended at `Session: disconnected` and `Microphone: off`; tracks stopped and no raw audio was retained.
 
-| Event | Cash | Shares / average | Realized | Unrealized | Equity | Total P&L |
-| --- | ---: | --- | ---: | ---: | ---: | ---: |
-| Buy 4 at 100 | 600 | 4 / 100 | 0 | 0 | 1,000 | 0 |
-| Mark at 110 | 600 | 4 / 100 | 0 | 40 | 1,040 | 40 |
-| Sell 1 at 110 | 710 | 3 / 100 | 10 | 30 | 1,040 | 40 |
-| Mark at 95 | 710 | 3 / 100 | 10 | -15 | 995 | -5 |
-| Close 3 at 105 | 1,025 | 0 / Unavailable | 25 | 0 | 1,025 | 25 |
+The Vue transcript projection displayed assistant turns but did not render a user text row. In the video, the user question is the audible input and the visible connected/microphone state plus assistant transcript are the equivalent two-way-session evidence. This presentation limitation is not described as a complete on-screen user transcript.
 
-There are exactly three fills and five P&L snapshots; no synthetic initial snapshot is added. Reset archives the $1,025 account and creates a new flat $1,000 account without deleting evidence or fabricating a close. The [simulated P&L image](https://github.com/srinidhid2004-design/live-market-workstation/blob/51f74810b4249a23e0723701a6a924c1696dcd36/docs/evidence/09i-constructed-pnl.png) is supporting static evidence; the final video visibly demonstrates the disposable constructed account, snapshots, orders, and fills through the actual Paper Account Vue interface.
+## Deterministic tests and failure behavior
 
-## Backtesting and no-lookahead behavior
+The fake provider verifies the complete integration without a key or external application-provider request. It covers valid buy/hold/sell parsing; malformed or schema-invalid JSON; refusal/incomplete output; timeout/unavailable service; model/SMA disagreement; stale context; duplicate request; preserved next-eligible-fill/no-lookahead behavior; bounded non-trading chat; actual image bytes; missing live credentials; audio-session failure; and unchanged account/order/fill state after rejected interactions.
 
-Each completed historical candle is processed in this order:
+One deliberate audio Connect creates exactly one microphone request, one frontend audio-session POST, one backend route invocation, and one fake upstream exchange. Repeated clicks while connecting are disabled or ignored. Disconnect, unmount, and a microphone promise that resolves after retirement cannot create another session, and every acquired track is stopped.
 
-1. Fill an order that was pending from an earlier signal at the current candle's eligible open.
-2. Mark the position at the current close and record equity.
-3. Advance SMA state using only the completed prefix through the current candle.
-4. Submit any newly confirmed signal order for a later candle.
+Prompt 10A's final local gate passed **360/360 backend tests**, **97/97 PowerShell verifier cases**, **171/171 frontend checks**, zero-warning ESLint, the production build, and the then-complete **16/16 Chrome suite in 223.304 seconds**. Prompt 10B's focused final checks passed **11/11 provider/route tests**, **3/3 assistant-view checks**, and **2/2 assistant browser cases**. No accepted assertion, offline guard, lock, timeout, cleanup rule, or simulated-account rule was weakened.
 
-Therefore, a signal cannot fill on the candle that created it. Future candles are not supplied to a past decision, mutating a future candle does not alter earlier decisions, and there is no forced final liquidation. If a final signal has no later candle, the order remains explicitly unfilled with reason `no_next_candle`.
+## Hosted Windows verification
 
-### Constructed eleven-candle reference
+[Run #17](https://github.com/srinidhid2004-design/live-market-workstation/actions/runs/48554523525) tested exact assessed commit `58cae98c58e00edbf66802b1df9a8f995701df5d` and passed both required jobs.
 
-With SMA 2/3, $1,000 initial cash, and four-share entries, signals occurred at candles 5, 7, 9, and 11. Three orders filled at the later opens 8, 12, and 18; the last close remained unfilled. The equity sequence was `1000, 1000, 1000, 1000, 1000, 996, 972, 1016, 1016, 1024, 948`.
-
-Final results were cash $944, four open shares at average cost $18, realized P&L $16, unrealized P&L -$68, total P&L and absolute return -$52, final equity $948, return -5.2%, and maximum drawdown `19/256 = 7.421875%`. Batch and stepwise executions matched. The [constructed backtest evidence](https://github.com/srinidhid2004-design/live-market-workstation/blob/51f74810b4249a23e0723701a6a924c1696dcd36/docs/evidence/09j-constructed-backtest.png) includes trades, decisions, equity, drawdown, and the unfilled final order.
-
-### Saved AAPL historical reference
-
-The accepted evidence is one previously authorized, immutable Yahoo Finance AAPL daily snapshot for `2025-01-01` through exclusive `2026-01-01`, unadjusted, normalized from `America/New_York` to UTC. It contains all 250 expected sessions, with no synthetic or forward-filled bars. First and last opens are `2025-01-02T14:30:00Z` and `2025-12-31T14:30:00Z`. Four dividend records are preserved as metadata but are not credited.
-
-The saved SMA 5/20 run used $10,000 and ten-share entries. It contains 250 decisions and equity rows, 17 crossovers (8 upward and 9 downward), actions `buy 8 / close 8 / hold 129 / wait 105`, and 16 filled orders with no rejection or unfilled order. It ends flat at exact cash/equity `9733.0000305175778` (display $9,733.00), realized and total P&L approximately -$267.00, return `-2.669999694824222%`, and maximum drawdown `6.751206%`.
-
-The immutable identities are:
-
-- Snapshot content SHA-256: `51d7a6405af9ba21de6577ee095680712e07277e5353a1e8004703e92c17fef4`
-- Provenance SHA-256: `8ce3218495ab3f9b1ac92c7b5fd1acdb081665a0ee48b3f10dfe2d0c109a6fdc`
-- Dataset rows SHA-256: `1299ddfae6c70b8999784ce9e85af8f9769f4df5793ab94dbc3c7d96bd851161`
-- Evidence database SHA-256: `82bb13ac528f3e8e8b4ad3231f6ae7f7647abcc89ddc245e2189e1527f2f7a0c`
-
-The [historical backtest image](https://github.com/srinidhid2004-design/live-market-workstation/blob/51f74810b4249a23e0723701a6a924c1696dcd36/docs/evidence/09k-historical-yahoo-backtest.png) is supporting static evidence. The final video visibly demonstrates the same immutable saved run, source/mode labels, final performance, trades, equity, and drawdown inside the actual historical-backtest Vue interface.
-
-## Verification results
-
-The complete [verification log](docs/verification.md) retains preliminary failures as history and records their smallest corrections. No accepted test was weakened or skipped. The checked Windows workflow runs on pushes to `feature/assignment-4-part-2` and `main`, on pull requests targeting `main`, and by manual dispatch.
-
-| Verification layer | Observed result |
+| Hosted layer | Observed result |
 | --- | --- |
-| Part 4.2 integrated offline acceptance | 301 backend tests in 141.877 seconds, 101 frontend checks, and 15/15 installed-Chrome tests in 4.3 minutes; `pip check`, syntax, zero-warning ESLint, production build, preservation, and cleanup passed. |
-| Final local CI qualification | 336 backend tests in 74.513 seconds, 134 frontend checks in 1,707.0513 ms, 97/97 PowerShell verifier checks, and 15/15 installed-Chrome tests in 224.501 seconds. The separately accepted strict browser phase passed 15/15 in 153.440 seconds. |
-| Complete local isolated clean checkout | Exact independent no-hardlink checkout, fresh locked Python/npm installs, production audit, backend, PowerShell, persistence, offline, 167 frontend checks, lint, build, and 15/15 Chrome tests passed in 500.421 seconds; owned cleanup released ports 8000/5173. |
-| Hosted source-correction run | [Run #8](https://github.com/srinidhid2004-design/live-market-workstation/actions/runs/48378968522) tested `df82bf94c317ba6f65c00b6771246978713c8790`; both required Windows jobs and every required step passed. Chrome passed 15/15 in both jobs, the production audit exited 0, cleanup proved owned closure and no listeners, and no failure artifact was produced. |
-| Hosted prior documentation-head run | [Run #9](https://github.com/srinidhid2004-design/live-market-workstation/actions/runs/48383266592) tested prior documentation commit `006c51296ae6d5f431f048319e381ef4f8f14afc`; both jobs completed successfully. Application verification logged 167/167 frontend checks, 15/15 Chrome tests, audit exit 0, and complete cleanup in a 259.209-second log span. Isolated committed-files-only verification again passed fresh locks, backend, 167 frontend checks, PowerShell, 15/15 Chrome tests, build, audit, and cleanup in a 379.521-second log span. Failure-summary steps were correctly skipped and the run has zero artifacts. |
-| Hosted saved-candlestick source run | [Run #10](https://github.com/srinidhid2004-design/live-market-workstation/actions/runs/48495159547) tested assessed source `51f74810b4249a23e0723701a6a924c1696dcd36`; both jobs and every required stage passed, failure-summary steps were skipped, and the run has zero artifacts. The application job logged 168/168 frontend checks and 15/15 Chrome tests in a 327.835-second log span; the isolated committed-files-only job passed exact no-hardlink checkout, fresh locks, backend, PowerShell, frontend, lint/build and 15/15 Chrome tests in a 407.664-second log span. Chrome steps took 116.460/126.652 seconds. Both production audits exited 0, and both cleanups confirmed owned closure, removed runtime files, TCP refusal and zero listeners on ports 8000/5173. |
-| Initial report/video preflight | On December 9, 2026, installed Chrome displayed the tracked static SMA/P&L evidence and the ignored read-only saved-historical application. The saved view loaded all 250 equity points and matched final equity $9,733.00, return -2.669999694824222%, maximum drawdown 6.751206%, and 16 orders/fills. A separate local-only browser probe found zero console errors, page errors, or external requests; the harness reported zero external-network, write-HTTP, and write-SQLite attempts, no provider, and a read-only database. That preflight remains valid supporting evidence, but the instructor feedback requires the final video itself to use the running Vue interfaces rather than those static images. |
-| Final silent in-application demonstration | On December 10, 2026, the guarded ignored launcher prepared four actual Vue tabs: 250 saved Yahoo AAPL candles and decisions with SMA 5/20 and all 17 crossover markers; the disposable constructed Paper Account with five P&L rows, three orders and three fills; the saved historical result and 250-point equity/drawdown chart; and a separately positioned 16-trade history. Manual visual inspection confirmed all required labels and values were legible. Browser/page errors, external requests, Python external attempts, application-provider requests, broker connections, AI-provider connections, write HTTP attempts, and historical-database writes were all zero. Cleanup removed the uniquely owned root and processes, released ports 8000/5173, and preserved both protected database hashes. The initially supplied 136.3-second export was rejected before merge. An unauthenticated cookie-free request to the compliant replacement [finaldemo4.2.mp4](https://drive.google.com/file/d/1sIGHZ32LG2VjqWnPzBfXDxUvLDTaL6MC/view?usp=sharing) returned HTTP 200 for both the share page and public content; the latter reported content type `video/mp4`, filename `finaldemo4.2.mp4`, and 52,533,026 bytes. The downloaded length matched, SHA-256 was `45df8513f34e69621ec5caac3d6f565f9935756ae2ebe6b3b9483a6cc7687381`, installed Chrome measured exactly 45.8 seconds, and the owned verification copy was removed. |
+| Windows application verification | Completed successfully in 5 minutes 39 seconds. Locked setup, preservation, `pip check`, production audit, backend/PowerShell/frontend checks, syntax, zero-warning lint, build, and all **17/17 Chrome cases** passed. The browser report elapsed was **124.750 seconds**; the owned Chrome step was **125.779 seconds**. |
+| Isolated committed-files-only verification | Completed successfully in 6 minutes 36 seconds. The exact no-hardlink checkout, fresh locks, all deterministic stages, and **17/17 Chrome cases** passed. The browser report elapsed was **120.489 seconds**; the owned Chrome step was **121.317 seconds**. |
+| Cleanup | Both jobs reported `owned_closed=true`, `runtime_files_removed=true`, TCP refusal on 8000/5173, `verified_no_listeners`, and no warnings. Failure-summary steps were correctly skipped. |
 
-The original protected recording remains schema 1 with 226 observations, integrity `ok`, zero foreign-key errors, no sidecars, and SHA-256 `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8`. Hosted CI uses constructed and injected fixtures; neither protected evidence database is a CI input.
+The final documentation commit and its feature workflow, followed by the authorized no-fast-forward merge and main workflow, are publication gates rather than evidence already claimed by this report version.
 
-## What the evidence establishes
+## Secret handling and cleanup
 
-The evidence establishes deterministic indicator and accounting arithmetic, batch/prefix consistency, completed-candle enforcement, next-open/no-lookahead sequencing, durable simulated histories, exact constructed examples, stable saved-historical results, offline routine tests, locked clean installation, browser presentation, and owned cleanup on local and GitHub-hosted Windows environments.
+The ignored launcher obtains the key only through `Read-Host -AsSecureString`, passes it only to the owned backend process, clears live variables, and never writes or echoes it. The key is absent from URLs, Vue, SQLite, Git, documentation, screenshots, command lines, and retained logs. Provider errors are sanitized; raw provider responses, authorization headers, SDP, audio, cookies, and browser profiles are not retained.
 
-Constructed fixtures establish known arithmetic and state transitions; they are not vendor market observations. The saved historical snapshot establishes a reproducible sequential backtest over those immutable rows; it is not a live feed. Live evidence belongs to the earlier Part 4.1 observation workflow and is not presented as a Part 4.2 trading result. Every account, order, fill, position, P&L value, and backtest in Part 4.2 is simulated rather than broker-executed.
+After the final pass, owned backend/frontend processes and the disposable database/root were removed. Ports 8000 and 5173 had no listeners; the key was absent from the environment and process command lines; and no SQLite journal, WAL, or SHM sidecar remained. The protected Part 4.1 recording retained SHA-256 `bd7dd27b4043798b2d29f48078ee913bb9c4383b81ba10ceabb6571fea6088c8`. The protected saved Part 4.2 historical database retained SHA-256 `82bb13ac528f3e8e8b4ad3231f6ae7f7647abcc89ddc245e2189e1527f2f7a0c`.
 
-It does not establish that the static vendor snapshot reproduces exactly what was knowable on each historical date. Later vendor corrections may be present. The one AAPL/year/daily/unadjusted run excludes dividend credits, split-adjusted holdings, fees, slippage, spread, latency, liquidity constraints, taxes, and market impact. It is not a total-return study, live result, broker result, investment recommendation, or evidence of future profitability. CI proves the deterministic software and fixtures; it does not prove current Yahoo availability, market-data accuracy or freshness, or adversarial network isolation.
+## Final demonstration and public validation
+
+The 55.910-second video visibly demonstrates the running Vue application rather than static evidence images: saved Yahoo AAPL context, completed-candle SMA 5/20, live provider state, the checked HOLD/skip and account result, grounded chat, actual-image vision, connected audio, audible user question and model speech, visible assistant transcript, and the simulated-only/no-broker/no-real-money boundary.
+
+Fresh unauthenticated, cookie-free checks returned HTTP 200 for both the share page and public media. The media reported MIME `video/mp4`, filename `Video Project 3.mp4`, and size **5,233,456 bytes**. Its SHA-256 is `f3aedee9463a34bf406c32ca1fa343d7b4eee91309ae98dda5d1ea0009f95e94`. The ISO Base Media container duration is **55.910 seconds**; its H.264 1920×1080 video stream is 55.8667 seconds and AAC audio stream is 55.9093 seconds. The owned verification copy was removed.
+
+## Process account and live request counts
+
+The published Prompt 10B record preserves its stopped diagnostic and corrected acceptance: cumulative Prompt 10B upstream totals were two decisions, two chats, two vision requests, and five Realtime sessions. Prompt 10C then had one recording-preparation attempt that made one decision, one chat, and one vision request before a local audio precondition stopped it; a later local-only microphone/account-precondition attempt made zero provider requests. The final accepted Prompt 10C pass made exactly one new decision, one chat, one vision request, and one Realtime session, with no repeat.
+
+Therefore the cumulative authorized Part 4.3 live totals are **four decision requests, four chat requests, four vision requests, and six Realtime session requests**. The final accepted video pass itself is exactly **one / one / one / one**. No request was made after cleanup for usage, cost, diagnostics, another model, Yahoo, a broker, or another application-data provider.
+
+## What the evidence establishes—and does not
+
+The evidence establishes deterministic request/response validation, fail-closed Python control, completed-candle SMA enforcement, reuse of the simulated ledger, duplicate/stale protection, actual chart-byte delivery, bounded chat, user-started audio lifecycle, safe cleanup, and reproducibility on local and hosted Windows environments. The bounded live observations establish that the configured models responded through each integrated route on the observed date.
+
+It does not establish current or future model availability, model quality, market-data accuracy, trading profitability, point-in-time historical reconstruction, a live Yahoo price, broker execution, or investment merit. The static Yahoo snapshot may include later vendor corrections. Vision saw a separate sparse constructed chart, not the saved daily signal chart. Bot/chat state is process-local at this minimum checkpoint. The transcript UI omits a visible user text row. Any model may still be wrong; Python application rules—not model confidence—remain the final simulated-action gate.
 
 ## Evidence index
 
 - [README and runbook](README.md)
-- [Part 4.2 implementation plan](docs/part-4-2-implementation-plan.md)
+- [AI-use disclosure](AI-USE.md)
 - [Design pipeline](docs/design-pipeline.md)
 - [Complete verification log](docs/verification.md)
-- [SMA implementation prompt](prompts/09f-part-4-2-sma-implementation.md)
-- [Simulated execution prompt](prompts/09h-part-4-2-simulated-execution.md)
-- [P&L/reset prompt](prompts/09i-part-4-2-pnl-history.md)
-- [Backtesting prompt](prompts/09j-part-4-2-backtesting.md)
-- [Historical evidence prompt](prompts/09kb-finalize-historical-evidence.md)
-- [Deterministic Windows CI prompt](prompts/09l-part-4-2-ci-clean-checkout.md)
-- [AI-use disclosure](AI-USE.md)
+- [Prompt 10A implementation record](prompts/10a-part-4-3-minimum-integrated-ai.md)
+- [Prompt 10B live-evidence record](prompts/10b-part-4-3-live-ai-evidence.md)
+- [Prompt 10C finalization record](prompts/10c-part-4-3-final-submission.md)
+- [Sanitized decision/chat/vision evidence](docs/evidence/10b-live-ai-decision-vision.png)
+- [Sanitized audio evidence](docs/evidence/10b-live-ai-audio.png)
+- [Historical Part 4.2 report at its merged main commit](https://github.com/srinidhid2004-design/live-market-workstation/blob/659a77b8c610b1f916aed5e661f696d1c4fc4d50/report.md)
+- [Historical Part 4.1 report at its final status commit](https://github.com/srinidhid2004-design/live-market-workstation/blob/4a161b6eea1c0cd61f5cba1afd7fa23d012cbb7f/report.md)
 
-This root-level report is Canvas-ready after the authorized publication and merge checks complete. Canvas upload remains a manual student action and is not performed by the project or its tooling.
+This root-level report is the Canvas-ready Assignment 4 Part 3 submission document after the authorized feature and main workflow gates complete. Canvas upload remains a manual student action and is not performed by the project or its tooling.

@@ -7,7 +7,8 @@ import Reporter from '../../scripts/playwright-reporter.cjs'
 
 const files = [
   'frontend/tests/backend-service.js', 'frontend/tests/backtest.spec.js',
-  'frontend/tests/historical-backtest.spec.js', 'backend/tests/historical_fixture.py',
+  'frontend/tests/historical-backtest.spec.js', 'frontend/tests/ai-assistant.spec.js',
+  'backend/tests/historical_fixture.py', 'backend/tests/ai_fixture.py',
 ]
 
 function fixture(operation) {

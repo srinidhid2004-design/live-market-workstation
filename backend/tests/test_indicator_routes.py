@@ -231,11 +231,15 @@ class IndicatorRouteTests(unittest.IsolatedAsyncioTestCase):
             "/api/backtests/datasets", "/api/backtests/datasets/import", "/api/backtests",
             "/api/backtests/{run_id}", "/api/backtests/{run_id}/candles", "/api/backtests/{run_id}/decisions", "/api/backtests/{run_id}/orders",
             "/api/backtests/{run_id}/fills", "/api/backtests/{run_id}/equity",
+            "/api/ai/status", "/api/ai/context", "/api/ai/decision", "/api/ai/bot-cycles",
+            "/api/ai/chat", "/api/ai/vision", "/api/ai/audio/session",
         })
         self.assertEqual(set(paths["/api/indicators/values"]), {"get"})
-        self.assertEqual(sum(len(methods) for methods in paths.values()), 27)
+        self.assertEqual(sum(len(methods) for methods in paths.values()), 34)
         self.assertEqual(set(paths["/api/backtests"]), {"get", "post"})
         self.assertEqual(set(paths["/api/backtests/datasets/import"]), {"post"})
+        self.assertEqual(set(paths["/api/ai/context"]), {"get"})
+        self.assertEqual(set(paths["/api/ai/bot-cycles"]), {"post"})
         routes = list(self.app.routes)
         for route in self.app.routes:
             included = getattr(route, "original_router", None)
