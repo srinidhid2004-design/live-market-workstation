@@ -1,4 +1,4 @@
-# Assignment 4.1 design pipeline
+# Assignment 4 cumulative design pipeline
 
 The instructor prompts, three-row synthetic CSV, and Prompt 01a governance and [AI disclosure](../AI-USE.md) documents exist today. [Instructor Prompt 2](../prompts/02-connect-vue-and-fastapi.md) verified the Vue button, Vite proxy on port 5173, and FastAPI route on port 8000 in installed Chrome. Both routes returned HTTP 200 and `{"status":"healthy"}` before and after the restart. The Vite proxy returned HTTP 500 during the intentional backend outage, and Vue displayed `Backend unavailable.`. See the [verification log](verification.md) for the console and shutdown results.
 
@@ -336,7 +336,7 @@ The [09L prompt](../prompts/09l-part-4-2-ci-clean-checkout.md) adds engineering 
 
 ### Workflow and deterministic stages
 
-The workflow at [`.github/workflows/windows-checks.yml`](../.github/workflows/windows-checks.yml) triggers on the two named branch pushes, PRs targeting main, and manual dispatch. It grants only `contents: read`, uses Windows-hosted jobs, cancels superseded runs on the same ref, and requires no repository secret. `windows-checks` is bounded at 20 minutes; dependent `clean-checkout` at 30 minutes. The four official GitHub actions and their reviewed release/full-SHA pairs are recorded in the [README action table](../README.md#deterministic-windows-ci-and-clean-checkouts). No floating tag or third-party Marketplace action is used.
+The workflow at [`.github/workflows/windows-checks.yml`](../.github/workflows/windows-checks.yml) triggers on the three named branch pushes, PRs targeting main, and manual dispatch. It grants only `contents: read`, uses Windows-hosted jobs, cancels superseded runs on the same ref, and requires no repository secret. `windows-checks` is bounded at 20 minutes; dependent `clean-checkout` at 30 minutes. The four official GitHub actions and their reviewed release/full-SHA pairs are recorded in the [README action table](../README.md#deterministic-windows-ci-and-clean-checkouts). No floating tag or third-party Marketplace action is used.
 
 Application runtime checks require CPython 3.14.7, Node.js 24.20.0 and the installed Chrome channel. Installation consumes the tracked Python lock and npm lock with `npm ci --ignore-scripts`; it does not change dependencies, approve esbuild's post-install script, or download a Playwright browser bundle. Python/npm installation and production audit are a separate official-registry phase. Afterward, tests, lint and build run under the opt-in offline boundary.
 
@@ -471,3 +471,23 @@ The authorized corrected run used `gpt-6.2-sol` for decision, grounded chat and 
 The earlier stopped diagnostic pass established two local compatibility defects rather than a provider-model rejection: valid free-form Responses text contained ordinary line breaks that the adapter rejected, and valid Realtime SDP returned HTTP 201 Created that the adapter misclassified. The narrow correction permits only bounded nonblank LF/CRLF free-form text while retaining control/size checks and strict decision JSON, and accepts only Realtime 200/201 while rejecting all other statuses and malformed or oversized SDP. Deterministic lifecycle coverage separately proves one accepted Connect yields one microphone request, backend route invocation and upstream exchange; repeated clicks while pending, Disconnect, unmount and a late microphone promise cannot create another session, and every acquired track stops.
 
 Only two sanitized Vue evidence PNGs were retained. No key, raw provider payload, authorization header, SDP, raw audio, disposable database or browser profile was retained. The saved Yahoo daily evidence, actual Vue-rendered constructed execution chart and all simulated-account state remain explicitly distinct. The protected hashes remained unchanged, owned resources were removed and ports 8000/5173 were closed. This bounded run does not establish model quality, market correctness, investment performance or future availability.
+
+## Prompt 10C final video and publication boundary
+
+Prompt 10C changes no application architecture, dependency, schema, model, test assertion, deadline or cleanup rule. It freezes assessed implementation commit `58cae98c58e00edbf66802b1df9a8f995701df5d`, which passed both jobs in hosted run #17 with 17/17 Chrome cases in each job. The checkpoint adds only the public-safe final prompt, report/continuity records, and canonical identities for the finalized protected disclosure/report.
+
+The final demonstration uses the existing ignored secure launcher and one uniquely owned disposable schema-v2 database copied from the protected saved Yahoo historical evidence. Before any live request, the local browser microphone preflight runs without FastAPI or a provider, obtains one live track, stops it, and proves no audio route or upstream session occurred. The disposable application then creates exactly one active AAPL simulated account before live operations. The accepted video pass contains exactly one checked decision, one grounded chat, one rendered-chart vision call and one manually connected Realtime session. There is no automatic retry or page-load call.
+
+The same context separation remains visible throughout:
+
+- the decision/chat/audio grounding uses the immutable Yahoo Finance AAPL daily historical-static snapshot, its completed 2025-12-31 candle, and saved SMA 5/20 result;
+- the writable account and execution view are a separately labeled constructed, disposable simulation;
+- vision receives actual pixels from that constructed one-minute Vue chart and has no account-action path;
+- the provider can propose only a strict decision, while Python owns version, crossover, risk, idempotency and simulated-ledger validation;
+- audio is explanatory, user-started, read-only and not stored.
+
+The final HOLD/skip leaves cash 1000.00, position 0 AAPL and realized/unrealized P&L 0.00. Chat stays within supplied workstation facts. Vision truthfully finds one visible constructed mark insufficient for SMA/crossover interpretation. Audio connects once, accepts the spoken question, produces audible assistant speech and a visible assistant transcript, then Disconnect ends with the microphone off. The transcript UI does not render a user text row; the final report records that presentation limitation rather than claiming otherwise.
+
+Launcher cleanup removes only its resolved owned root after closing its processes, clears live variables, removes the disposable database, and confirms ports 8000/5173 have no listeners. Neither protected database is writable, and their hashes and sidecar absence are rechecked. The key, authorization header, raw response, SDP, audio, cookies, browser profile, private paths and raw logs remain outside Git and retained evidence.
+
+The public video is an application demonstration, not a new evidence database. Cookie-free HTTP validation establishes access, MIME, filename and byte identity; container inspection establishes the 30–60-second requirement. The report distinguishes deterministic fake-provider acceptance from bounded live observations and distinguishes saved historical Yahoo context from constructed simulated execution. Publication proceeds only after the documentation-only feature commit passes both hosted jobs, followed by the authorized no-fast-forward main merge and another fully green workflow. Canvas upload remains manual.
