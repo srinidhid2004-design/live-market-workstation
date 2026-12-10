@@ -10,7 +10,9 @@ const harnessFiles = [
   'frontend/tests/backend-service.js',
   'frontend/tests/backtest.spec.js',
   'frontend/tests/historical-backtest.spec.js',
+  'frontend/tests/ai-assistant.spec.js',
   'backend/tests/historical_fixture.py',
+  'backend/tests/ai_fixture.py',
 ]
 const secret = /gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|(?:AKIA|ASIA)[A-Z0-9]{16}|npm_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\bBearer\s+\S+|(?:authorization|cookie|set-cookie|token|password|api[_ -]?key|access[_ -]?token|secret)\s*[:=]\s*\S+/i
 const unsafeContent = /[{}]|quoteResponse|raw_payload|provider_payload/i
@@ -20,6 +22,7 @@ const backendPrefix = 'LMWS_BACKEND_DIAGNOSTIC '
 const backendApps = new Set(['app.main:app', 'tests.market_feed_demo:create_demo_app',
   'tests.replay_fixture:create_replay_test_app', 'tests.backtest_fixture:create_backtest_test_app',
   'tests.historical_fixture:create_historical_test_app', 'tests.paper_fixture:create_paper_test_app',
+  'tests.ai_fixture:create_ai_test_app',
   'tests.pnl_fixture:create_pnl_test_app', 'tests.indicator_fixture:create_indicator_test_app',
   'tests.range_fixture:create_range_test_app', 'other'])
 const probeCategories = new Set(['no_probe', 'ready', 'ECONNREFUSED', 'ECONNRESET', 'EACCES',

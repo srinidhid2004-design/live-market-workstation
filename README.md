@@ -8,6 +8,31 @@ Prompt 01 established the project structure. Student-added Prompt 01a covers gov
 
 Assignment 4.1 verified live Yahoo Finance receipt for AAPL and offline replay of the same recorded observation. The complete normal-PowerShell browser suite passed five tests in 39.3 seconds after the owned-child cleanup correction, with no service listeners remaining. The final report and cleanup fix were published in feature commit `431b78fe5b1ecd9a84e330083a64300651dd3164` and merged into `main` at `d37796bfe726a3ccf1ca8147ba7d2a7ab141305b`. The public GitHub report opened successfully, and the demonstration played in signed-out Incognito without requesting access. The [Canvas report](report.md) contains the video link. Canvas upload remains manual. See the [publication record](docs/verification.md#published-commits-and-public-access).
 
+## Assignment 4.3 minimum integrated AI core
+
+[Prompt 10A](prompts/10a-part-4-3-minimum-integrated-ai.md) adds one focused **AI Trading Assistant** for AAPL. It combines a strict buy/sell/hold Decision API, a checked one-share simulated bot cycle, bounded read-only chat, interpretation of actual chart PNG bytes, and user-started browser audio. OpenAI is the only live model provider; guarded application/test phases inject a deterministic fake and make zero external application/provider requests. Locked installation and production audit may contact only their official registries before those guards. The ordinary application does not read a key and reports the provider as unavailable until an explicit live factory is selected.
+
+The decision context contains curated facts only: one completed candle from the immutable saved Yahoo Finance AAPL daily snapshot, saved SMA 5/20 values and side/crossover, timestamps and fingerprints, plus the selected simulated account's cash, position, average cost, realized/unrealized P&L and versions. The context receives a server-generated SHA-256 version. A model can select only `buy`, `sell`, or `hold`, supply one concise explanation, and report confidence from 0 through 1 under a strict JSON schema. It cannot select a symbol, quantity, price, order type, or broker.
+
+Python remains authoritative. BUY requires the saved completed-candle signal to be upward; SELL requires it to be downward and one share to be available. HOLD, disagreement, provider failure, invalid output, a stale context, duplicate request, pending order, unavailable execution context or failed existing account validation skips safely. An accepted one-share request uses the existing idempotent `PaperStore.action` transaction and remains pending until a later eligible observation; the AI layer adds no fill or accounting math. The historical signal is visibly labeled **Yahoo Finance historical snapshot / historical static**, while the disposable execution stream is separately labeled constructed. This checkpoint does not claim that a static historical signal is a live quote.
+
+The same bounded context grounds chat, with at most five recent simulated orders/fills and the latest in-process bot result. Chat has no action tool. Vision receives an actual `chart.takeScreenshot()` PNG plus sanitized AAPL/source/mode/cutoff/SMA metadata; it has no action path. Live audio requests microphone access only after **Connect**, creates a browser WebRTC offer, sends the SDP to the backend, and receives only the provider SDP answer. The backend holds the key and exchanges the offer through the current OpenAI Realtime call endpoint. Audio instructions are read-only, raw audio is not stored, and disconnect/failure stops microphone tracks and closes the peer connection.
+
+Local mocked acceptance passed **360/360 backend tests**, **97/97 PowerShell verifier cases**, **171/171 frontend checks**, zero-warning ESLint, the production build, and **16/16 installed-Chrome cases in 223.304 seconds**. The assistant case exercised a delayed-microphone disconnect, successful mocked two-way transcript, forced audio failure, actual chart PNG vision, grounded chat and checked HOLD/skip while releasing all three fake tracks and leaving cash, position, orders and fills unchanged. The full runner confirmed owned cleanup, TCP refusal and zero listeners on ports 8000/5173. Both protected databases retained their published hashes.
+
+Live mode requires all of `LMWS_OPENAI_LIVE=1`, backend-only `OPENAI_API_KEY`, `OPENAI_RESPONSES_MODEL`, `OPENAI_VISION_MODEL`, and `OPENAI_REALTIME_MODEL`. Model names are supplied by the student for the enabled API organization; the repository does not guess availability. There are bounded timeouts and no automatic decision retry. Provider errors are reduced to fixed public codes, and no raw provider response, authorization header, key, SDP, audio, or browser profile is persisted. The deterministic fake is the only mode used in tests and hosted CI.
+
+The ignored helper prompts securely for the key, copies the saved historical database into one owned disposable directory, starts local services, and removes its processes/copy on exit. From the project root, supply currently available model names without putting the key on the command line:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\frontend\.cache\part43-live.ps1 `
+  -ResponsesModel '<configured-responses-model>' `
+  -VisionModel '<configured-vision-model>' `
+  -RealtimeModel '<configured-realtime-model>'
+```
+
+The mocked checkpoint proves application wiring and failure behavior, not a live OpenAI response, microphone/speaker quality, investment merit, or future profitability. Bot results and bounded chat history are process-local at this minimum checkpoint; simulated orders/fills remain durable through the existing ledger. There is no Yahoo request, web search, broker connection, real order, or financial advice in the Part 4.3 automated evidence. See the [design contract](docs/design-pipeline.md#prompt-10a-minimum-integrated-part-43-core), [verification record](docs/verification.md#prompt-10a-minimum-integrated-part-43-core), and [handoff](handoffs/current.md#current-checkpoint-assignment-4-part-3-prompt-10a).
+
 ## Assignment 4.1 goals
 
 - Receive actual AAPL updates from Yahoo Finance through the yfinance WebSocket client. Use UTC internally for source timestamps, receipt timestamps, and candle boundaries.

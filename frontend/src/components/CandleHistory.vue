@@ -7,6 +7,8 @@ import {
 import { intervals, symbol, useMarketFeed } from '../marketFeed.js'
 import { useReplayFeed } from '../replayFeed.js'
 import { configurationColor, configuredSeriesPoints } from '../configurationView.js'
+import { captureRenderedChart } from '../aiAssistantView.js'
+import AITradingAssistant from './AITradingAssistant.vue'
 import ConfiguredIndicators from './ConfiguredIndicators.vue'
 import PaperAccount from './PaperAccount.vue'
 import ReplayControls from './ReplayControls.vue'
@@ -280,6 +282,22 @@ const signalText = computed(() => {
   return `No crossover at the latest completed candle. Retained side ${side}.`
 })
 
+function captureAssistantChart() {
+  const confirmed = lastConfirmed.value
+  if (!chart || !confirmed || appliedWindows.value.short !== 5 || appliedWindows.value.long !== 20) {
+    throw new Error('chart_unavailable')
+  }
+  return captureRenderedChart(chart, {
+    symbol: indicatorContext.value?.symbol ?? symbol,
+    interval: interval.value,
+    source: source.value?.name ?? 'unavailable',
+    data_mode: source.value?.mode ?? 'unavailable',
+    cutoff: confirmed.timestamp,
+    short_window: 5,
+    long_window: 20,
+  })
+}
+
 function evidenceLabel(value) {
   return value.charAt(0).toUpperCase() + value.slice(1)
 }
@@ -409,6 +427,8 @@ onBeforeUnmount(() => {
       {{ paperAccountOpen ? 'Hide simulated account' : 'Open simulated account' }}
     </button>
     <PaperAccount v-if="paperAccountOpen" :context="paperContext" />
+
+    <AITradingAssistant :capture-chart="captureAssistantChart" />
 
     <template v-if="selected">
       <label for="inspect-candle">Inspect candle (UTC)</label>

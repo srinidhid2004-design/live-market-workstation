@@ -2,7 +2,7 @@ name: Windows deterministic checks
 
 on:
   push:
-    branches: [main, feature/assignment-4-part-2]
+    branches: [main, feature/assignment-4-part-2, feature/assignment-4-part-3]
   pull_request:
     branches: [main]
   workflow_dispatch:

@@ -59,9 +59,9 @@ function Restore-Functions {
     foreach ($name in $saved.Keys) { Set-Item -LiteralPath ('Function:script:' + $name) -Value $saved[$name] }
 }
 function New-UnitBrowserReport {
-    $tests=@(1..15 | ForEach-Object { [ordered]@{id=$_;file='frontend/tests/connection.spec.js';line=1;title=('constructed check '+$_);status='passed';start_ms=($_-1);duration_ms=1;end_ms=$_} })
-    $hashes=@(@('frontend/tests/backend-service.js','frontend/tests/backtest.spec.js','frontend/tests/historical-backtest.spec.js','backend/tests/historical_fixture.py') | ForEach-Object { [ordered]@{file=$_;sha256=('a'*64)} })
-    return [pscustomobject]@{schema_version=1;kind='playwright_progress';run_id=('1'*32);tested_commit=$commit;status='passed';channel='chrome';global_timeout_ms=300000;elapsed_ms=15;total_tests=15;tests=$tests;active_test=$null;active_step=$null;errors=@();io=@{stdout_bytes=0;stderr_bytes=0;markers=@()};provenance=@{test_root_matches=$true;cwd_matches=$true;backend_python_inside_checkout=$true;harness=$hashes}}
+    $tests=@(1..16 | ForEach-Object { [ordered]@{id=$_;file='frontend/tests/connection.spec.js';line=1;title=('constructed check '+$_);status='passed';start_ms=($_-1);duration_ms=1;end_ms=$_} })
+    $hashes=@(@('frontend/tests/backend-service.js','frontend/tests/backtest.spec.js','frontend/tests/historical-backtest.spec.js','frontend/tests/ai-assistant.spec.js','backend/tests/historical_fixture.py','backend/tests/ai_fixture.py') | ForEach-Object { [ordered]@{file=$_;sha256=('a'*64)} })
+    return [pscustomobject]@{schema_version=1;kind='playwright_progress';run_id=('1'*32);tested_commit=$commit;status='passed';channel='chrome';global_timeout_ms=300000;elapsed_ms=16;total_tests=16;tests=$tests;active_test=$null;active_step=$null;errors=@();io=@{stdout_bytes=0;stderr_bytes=0;markers=@()};provenance=@{test_root_matches=$true;cwd_matches=$true;backend_python_inside_checkout=$true;harness=$hashes}}
 }
 try {
     $script:scenario = ''
@@ -296,7 +296,7 @@ try {
         Assert-Case 'browser progress validates its schema and current run context' {
             $approved=Read-CiBrowserReport $reportOwner.Path $root $realPython $commit ('1'*32)
             Assert-CiBrowserPassed $approved
-            if ($approved.tests.Count -ne 15) { throw 'browser_report_inventory_changed' }
+            if ($approved.tests.Count -ne 16) { throw 'browser_report_inventory_changed' }
         }
         Assert-Case 'retired browser progress cannot replace the current run' {
             Expect-Code { Read-CiBrowserReport $reportOwner.Path $root $realPython $commit ('2'*32) } 'browser_report_context_mismatch'
