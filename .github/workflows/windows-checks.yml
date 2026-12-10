@@ -1,0 +1,143 @@
+name: Windows deterministic checks
+
+on:
+  push:
+    branches: [main, feature/assignment-4-part-2]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: powershell
+
+env:
+  LMWS_EXPECTED_COMMIT: ${{ github.sha }}
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+  npm_config_update_notifier: 'false'
+
+jobs:
+  windows-checks:
+    name: Windows application verification
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the exact event commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          fetch-tags: false
+          persist-credentials: false
+
+      - name: Set up locked CPython
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.7'
+          architecture: x64
+          check-latest: false
+          allow-prereleases: false
+
+      - name: Set up locked Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.20.0'
+          architecture: x64
+          check-latest: false
+          package-manager-cache: false
+
+      - name: Preservation, locked installation, pip check and production audit
+        run: .\scripts\run-checks.ps1 -Stage preservation -InstallDependencies -RequirePrivateDataAbsent
+
+      - name: Deterministic backend and calculation checks
+        run: .\scripts\run-checks.ps1 -Stage backend -RequirePrivateDataAbsent
+
+      - name: Frontend checks, syntax, zero-warning lint and production build
+        run: .\scripts\run-checks.ps1 -Stage frontend -RequirePrivateDataAbsent
+
+      - name: Complete installed-Chrome suite with the 300-second bound
+        run: .\scripts\run-checks.ps1 -Stage browser -RequirePrivateDataAbsent
+
+      - name: Verify owned cleanup and released ports
+        if: always()
+        run: .\scripts\run-checks.ps1 -Stage cleanup -RequirePrivateDataAbsent
+
+      - name: Prepare only approved failure summaries
+        id: sanitize
+        if: failure()
+        run: python -B .\scripts\sanitize-artifacts.py --github-output $env:GITHUB_OUTPUT
+
+      - name: Upload sanitized failure summaries
+        if: failure() && steps.sanitize.outputs.has-files == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-checks-${{ github.run_id }}-${{ github.run_attempt }}
+          path: frontend/test-results/ci-sanitized/*.json
+          retention-days: 3
+          if-no-files-found: ignore
+          include-hidden-files: false
+
+  clean-checkout:
+    name: Isolated clean-checkout verification
+    needs: windows-checks
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the exact event commit as the clean source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          fetch-tags: false
+          persist-credentials: false
+
+      - name: Set up locked CPython
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.7'
+          architecture: x64
+          check-latest: false
+          allow-prereleases: false
+
+      - name: Set up locked Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.20.0'
+          architecture: x64
+          check-latest: false
+          package-manager-cache: false
+
+      - name: Prepare complete exact history without following tags
+        run: |
+          . .\scripts\verify-clean-checkout.ps1 -SourceRepository (Get-Location).Path -Commit $env:LMWS_EXPECTED_COMMIT
+          Initialize-CiCleanSourceHistory -Source (Get-Location).Path -Commit $env:LMWS_EXPECTED_COMMIT | ConvertTo-Json -Depth 4
+
+      - name: Verify an isolated checkout using only committed application files
+        run: .\scripts\verify-clean-checkout.ps1 -SourceRepository (Get-Location).Path -Commit $env:LMWS_EXPECTED_COMMIT
+
+      - name: Verify final owned cleanup and released ports
+        if: always()
+        run: .\scripts\run-checks.ps1 -Stage cleanup -RequirePrivateDataAbsent
+
+      - name: Prepare only approved failure summaries
+        id: sanitize
+        if: failure()
+        run: python -B .\scripts\sanitize-artifacts.py --github-output $env:GITHUB_OUTPUT
+
+      - name: Upload sanitized failure summaries
+        if: failure() && steps.sanitize.outputs.has-files == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: clean-checkout-${{ github.run_id }}-${{ github.run_attempt }}
+          path: frontend/test-results/ci-sanitized/*.json
+          retention-days: 3
+          if-no-files-found: ignore
+          include-hidden-files: false

@@ -26,6 +26,7 @@ export function useReplayFeed() {
   const state = ref('loading')
   const notice = ref('')
   const pending = ref(false)
+  const generation = ref(0)
   const transport = ref('disconnected')
   const feed = shallowRef(null)
   const snapshot = shallowRef(null)
@@ -43,6 +44,7 @@ export function useReplayFeed() {
   let active
 
   function retire() {
+    generation.value += 1
     const session = active
     active = undefined
     if (session) {
@@ -72,6 +74,7 @@ export function useReplayFeed() {
 
   function send(action) {
     if (active?.socket.readyState !== WebSocket.OPEN) return
+    if (action === 'reset') generation.value += 1
     pending.value = true
     active.awaiting = action === 'play' ? 'playing' : action === 'pause' ? 'paused' : 'ready'
     active.socket.send(JSON.stringify(action === 'play' ? { action, speed: speed.value } : { action }))
@@ -177,7 +180,7 @@ export function useReplayFeed() {
 
   return {
     interval: ref(interval), feed, source, snapshot, transport,
-    available, recordings, recording, recordingIndex, start, end, speed, speeds, state, status, pending,
+    available, recordings, recording, recordingIndex, start, end, speed, speeds, state, status, pending, generation,
     activeSpeed, selectionLocked, canStart, canReset, startReplay, send,
   }
 }

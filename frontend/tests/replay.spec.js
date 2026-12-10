@@ -216,6 +216,8 @@ test('replay retires old coverage responses and WebSocket updates', async ({ pag
   await page.route(url => url.pathname === '/api/history', route => route.fulfill({
     json: { symbol: 'AAPL', interval: '1m', as_of: start, candles: [], metadata: [] },
   }))
+  // Preserve the isolated replay race without inventing indicator values for its mocked frames.
+  await page.route(url => url.pathname === '/api/indicators/values', route => route.fulfill({ json: {} }))
   await page.routeWebSocket(/\/api\/market-feed\?/, () => {})
   await page.route(url => url.pathname === '/api/replay/coverage', async route => {
     coverageCalls++

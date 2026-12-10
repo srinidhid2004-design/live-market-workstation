@@ -246,7 +246,7 @@ test('timeframe changes discard delayed requests and retired socket updates', as
   const envelope = (interval, type) => ({
     version: 1, type, symbol: 'AAPL', interval, source: 'constructed_test', data_mode: 'recorded',
     feed_status: 'recorded', latest_source_time: timestamp, source_time: timestamp,
-    receipt_time: '2026-11-09T14:30:01Z', age_seconds: 90, observation_id: 1,
+    receipt_time: '2026-11-09T14:30:01Z', age_seconds: 90, observation_id: 1, as_of: '2026-11-09T14:31:30Z',
   })
   const chart = page.getByRole('region', { name: 'Market candles' })
   const timeframe = chart.getByLabel('Timeframe')
@@ -261,6 +261,8 @@ test('timeframe changes discard delayed requests and retired socket updates', as
     if (message.type() === 'error') errors.push(message.text())
   })
 
+  // This transport-race fixture has no backend indicator input. SMA has its own API-backed browser tests.
+  await page.route(url => url.pathname === '/api/indicators/values', route => route.fulfill({ json: {} }))
   await page.route((url) => url.pathname === '/api/history', async (route) => {
     const query = new URL(route.request().url()).searchParams
     const interval = query.get('interval')

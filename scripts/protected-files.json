@@ -1,0 +1,211 @@
+{
+  "baseline_commit": "437e1c846ffce505bf63eeb7e21849edc1552fdc",
+  "description": "Reviewed tracked instructor materials, prior prompt records, evidence images, schema, locks and Part 4.1 report; private databases are never inputs.",
+  "files": {
+    ".gitignore": {
+      "canonical_sha256": "45e15950d1b2664b822fe358ec883c973b63755141726481dbdc12b57a1bbbd8",
+      "git_blob": "3c35b8704214a68d52c48aca173bceb38545049a"
+    },
+    "AGENTS.md": {
+      "canonical_sha256": "1e87610733a921e6aab760cc9fb8ab719b24bdd771f986d36afde8f25665a592",
+      "git_blob": "46768d3e4cb12ec98849068a3bb18c2ef751df39"
+    },
+    "AI-USE.md": {
+      "canonical_sha256": "0b80ae50a186f24d47ef8b58092ad17dc21170321f59e5dbd3eb116131e8a2ff",
+      "git_blob": "2ba5b3ffe61e7ad5527df1d6e8ecdd6b936335e1"
+    },
+    "backend/app/migrations.py": {
+      "canonical_sha256": "954b5a0ad291db2f1fd4da5e8a46a458f0e4ea4c76af7ee8a2018d21d400cf36",
+      "git_blob": "95de12efa3c599b047fda6ded97e1a2f11394d8a"
+    },
+    "backend/data/sample-candles.csv": {
+      "canonical_sha256": "331afdd6729190444595cb8df1a02d3c213e16fc7521400797a110503df2dfa8",
+      "git_blob": "d90b9ad5ba070d7f37484a0018f0c2b899864d3f"
+    },
+    "backend/requirements.lock.txt": {
+      "canonical_sha256": "e8264b4b83ccd59f5707eea9aec9a41a5b56b90c88bad27779ce2accccf73c47",
+      "git_blob": "5338fce8f212caa3795bc50cdec8a6a9d4012c4d"
+    },
+    "backend/requirements.txt": {
+      "canonical_sha256": "69638f82a8492853a7861f967860028baa28a49444a9a8f5d4ddd407f3710065",
+      "git_blob": "35d7e2bee99d73e6491bec93e9d8f935aa73fc48"
+    },
+    "docs/evidence/08a-live-aapl-receipt.png": {
+      "canonical_sha256": "c50fb47c975f4105866c3077ef17de50d37bb43ae00ab9c20601207f4c1eda64",
+      "git_blob": "acb035a5ae3384def39f9f08177061fa81fb5b96"
+    },
+    "docs/evidence/08a-offline-yahoo-replay.png": {
+      "canonical_sha256": "bade83ec8ba1f2ee7145d22f56f9b35ad27b4b7658ae53bf82c1c6cf78c79109",
+      "git_blob": "86b166bfc60d2104e7fcfa937da797f73bb631c4"
+    },
+    "docs/evidence/09f-constructed-sma.png": {
+      "canonical_sha256": "d26abf1615d753f6bd90e2f64950865984582477838e3190a721cd87820e360e",
+      "git_blob": "655c03c3170eb045552c43fc384afbba0749b3a6"
+    },
+    "docs/evidence/09g-constructed-ranges.png": {
+      "canonical_sha256": "f012e7d61881172e5b0cb60228772396c59afc559d8c5b615a8c7863371b3c9f",
+      "git_blob": "5a0792782cb4eaf27e0ce2ca9e355bfd6e6c6da7"
+    },
+    "docs/evidence/09h-constructed-account.png": {
+      "canonical_sha256": "361e1af8bb5d739fcddc792f5924366ddda2912ddb01a23f82125c301f8c288d",
+      "git_blob": "7dec80d80e95960dfabe565abdf9d5097c240e16"
+    },
+    "docs/evidence/09i-constructed-pnl.png": {
+      "canonical_sha256": "69620cbe6faf247293e38f96c4bb55cbc2c248ee2199ac1f6a1825e3c666112a",
+      "git_blob": "8a0828a21d92b073afde27e589d03c4af04b0ab9"
+    },
+    "docs/evidence/09j-constructed-backtest.png": {
+      "canonical_sha256": "9a2327a589743981aa9f4eda6be3aae5333557df9c7d793eba06ddc5a9fce3ef",
+      "git_blob": "21ab12d9f8709641b94e4adc00b758ed2fdf7800"
+    },
+    "docs/evidence/09k-historical-yahoo-backtest.png": {
+      "canonical_sha256": "374cbee8582d578b80383bd232c343c676e29e7ca09ded7ac0362776a6b1604e",
+      "git_blob": "d83e6dbbe4dcdd20947a167db2eea86f1afe3bd6"
+    },
+    "docs/part-4-2-implementation-plan.md": {
+      "canonical_sha256": "b402a66d0ca4c916abe6a83266099133357c566f3e81e541fc9d1628ec91c569",
+      "git_blob": "eb9c30981e41c0ef0c144599185de1163f1cd832"
+    },
+    "frontend/package-lock.json": {
+      "canonical_sha256": "faab3066e68a17a08ce1908f65f54fa58fc84d76412531d2f4119ea6cafecc4d",
+      "git_blob": "c99be064d9c1d103c9ccb87afadd6dfb7d4b5036"
+    },
+    "frontend/package.json": {
+      "canonical_sha256": "b1c1cf061c97a9ff04dc6017c0b68902b4932bf04a5c57942d58bdf4d3eb102e",
+      "git_blob": "bd0d0be16375e7c96febbb9c81269ae5a4f3b261"
+    },
+    "prompts/01-generic-project-startup.md": {
+      "canonical_sha256": "30d53901b02f2bb246043441da6c3b2aacfe9161b3482b21cc078bdf8b6eb239",
+      "git_blob": "7e3af0610bf5aca2750d31d91c76bc93764417d7"
+    },
+    "prompts/01a-project-governance-and-version-control.md": {
+      "canonical_sha256": "7a65b89d2074c0431b08770c54ec2ad48580eb26c65bcdf26826b62b6262ca29",
+      "git_blob": "7b474906c5a998ae0ec409b430875f3476df49f0"
+    },
+    "prompts/02-connect-vue-and-fastapi.md": {
+      "canonical_sha256": "395c990c25f9d1383a3f9b53da66b23e9acde55572d261c7137fcac6519aca97",
+      "git_blob": "1d76e6d8ef9b50511576325c75fbce2b68c8a7bf"
+    },
+    "prompts/03-load-historical-csv.md": {
+      "canonical_sha256": "39f4fde5f46922ed1f3fe842468b352d27a90234d6fc51916baa88ebcf63c14d",
+      "git_blob": "29fcea2ce3d614b927dcd1c9239f90ea7a8d7ec8"
+    },
+    "prompts/04-integrate-candlestick-chart.md": {
+      "canonical_sha256": "5dcfff06bb165b7ee439c0efbef1b7346703536f143d481d63779d8a61361b1c",
+      "git_blob": "24d7ab1dd6cd6b252f016ac0aa5424f445665086"
+    },
+    "prompts/05-connect-yahoo-finance.md": {
+      "canonical_sha256": "3524ffcdecf3c5516684b1e75c86f972b1fff6da42ef6f7fe1a58e244df4654e",
+      "git_blob": "5f3bb97511e9b0380059a9b52eee9d1ed3e4443a"
+    },
+    "prompts/06-record-observations-in-sqlite.md": {
+      "canonical_sha256": "bea20de08404ea0be47e8d2d3d65553b16e14deb3d9cbfc32a06dd1750b46353",
+      "git_blob": "7834dcd9e18b2eaf816cb54a14275a0287118e5d"
+    },
+    "prompts/07-form-market-candles.md": {
+      "canonical_sha256": "7a8871fe4229f5f1eeb956ff57bdaa6515d3ae0287ccce0b61d90beb128e07e8",
+      "git_blob": "937ed76d1e8a1d7810e91d174295e3edba10939d"
+    },
+    "prompts/07a-derive-higher-timeframes.md": {
+      "canonical_sha256": "6f13a50a7dc53f7f51548a5db7f23905fff6969a71a64f4cf54b218c2a1613c2",
+      "git_blob": "f931db83f6b0740d93137970721115418e1ecdd6"
+    },
+    "prompts/08-display-live-updates.md": {
+      "canonical_sha256": "5bd9ba79d08bfd0aa385150f3ede6bcc6b2d07dd2a7af95af7952611ba9e5278",
+      "git_blob": "59ea7e92d016caffecb6fb339909bf8a6c9efd1b"
+    },
+    "prompts/08a-part-4-1-live-evidence.md": {
+      "canonical_sha256": "f2aa85b8b497c20fd115b5f052b59ca95c232d8c93ee3089e831f94d29f57657",
+      "git_blob": "21f1e6dbcc9bb16504a113b102f1b708a2f92140"
+    },
+    "prompts/08b-part-4-1-submission-finalization.md": {
+      "canonical_sha256": "b11c4a708e3daf9d887dc0e7b15fe1da04b3fb066e2ed89466e2fff422631187",
+      "git_blob": "50ab6bc8cd8d648b541c36cdea2df147edb0624a"
+    },
+    "prompts/09-replay-recorded-observations.md": {
+      "canonical_sha256": "7e4cea78498d47ffccdee90dabcf6e1b22a19176dd2d0a65a1345d7d0e747c68",
+      "git_blob": "1a22ae18defc27d86034e98d3b453353252f922a"
+    },
+    "prompts/09a-calculate-moving-averages.md": {
+      "canonical_sha256": "82d2f9039cb5e79f19e85aaaf2eb9dceb10cfef79a146a03baa03add0c63d5e0",
+      "git_blob": "9b16556fd10fef75494aaf5fae88bf7429ceed0d"
+    },
+    "prompts/09b-create-chart-indicators.md": {
+      "canonical_sha256": "0f0d008445a26f177801359d669a789a215c86ea2e567b87d4206fd7c3beb5da",
+      "git_blob": "f0915df99af0abbdea7af9c5a0f13bcef739f9e2"
+    },
+    "prompts/09c-build-paper-trading.md": {
+      "canonical_sha256": "b6c532807b647f3bf8263ad22de58a8138e2b335fd212de33df7ca3366b62c08",
+      "git_blob": "862891b6d8ffaa3b0354e43b7cbd2d94e1cd76e4"
+    },
+    "prompts/09d-record-profit-and-loss.md": {
+      "canonical_sha256": "7f670ed28ec2c58db7c580fd9b4b757301b583d69ea90909f2951bba949ddedc",
+      "git_blob": "b3e177c55df77aacdbf7d7cd9a886c621c918c3d"
+    },
+    "prompts/09e-part-4-2-foundation.md": {
+      "canonical_sha256": "ef4b9b6a2563f7235329024ff4fb8a794b048be41336df170cb313c80e67df7a",
+      "git_blob": "0ea95fb7daff19b26f3c1a64d13f935ba3af0544"
+    },
+    "prompts/09f-part-4-2-sma-implementation.md": {
+      "canonical_sha256": "a4b38c676820d6b69c1ad23bcdfd1feb46f9e562d7f295645a45a6b077ef7c9a",
+      "git_blob": "a75c1fd8f5a98c4486b7ce03a325480d2252f9e1"
+    },
+    "prompts/09g-part-4-2-configurable-indicators.md": {
+      "canonical_sha256": "832ed34d965af70631e77064f29a3e44aaf8f578ba277e8ee24b725b08cc56c2",
+      "git_blob": "07fc4b6a111df4703dc0382293a4eb31603ce798"
+    },
+    "prompts/09h-part-4-2-simulated-execution.md": {
+      "canonical_sha256": "7ed6fb1a0e410b1229eed2dfd694be9995d8efae93bc118d5cf0e8a836841d10",
+      "git_blob": "8f220c5df2e061c4ead672b2c14507e3d6fc41fb"
+    },
+    "prompts/09i-part-4-2-pnl-history.md": {
+      "canonical_sha256": "07b829b440d02ba3d443f624a06364a0f04d5ff39e6643ed7091901d4ae20d25",
+      "git_blob": "a3bec09b6e1a082264436d9c5700b59785531647"
+    },
+    "prompts/09j-part-4-2-backtesting.md": {
+      "canonical_sha256": "a164170c827dbdb8d4179a4f80a450934bbf97cb2b8a19b9438949f4bf41b029",
+      "git_blob": "ea70ea30bab63c443a8d76d48df6aa88a1b3cb12"
+    },
+    "prompts/09k-part-4-2-historical-yahoo-backtest.md": {
+      "canonical_sha256": "64f05e0a44ea5d6b8b48fa0e444253d54a129f0369f4ded957daf38838d08abc",
+      "git_blob": "1c0cfa0a0aa5118f901138a646edfc73fbc5615c"
+    },
+    "prompts/09kb-finalize-historical-evidence.md": {
+      "canonical_sha256": "8e8b0f7a2bee6408c33a2def114898f39fc5aa8e678b57c80d935d3dbc9c9640",
+      "git_blob": "048ec5af4e3188990be03629c45d60f233a03bd6"
+    },
+    "prompts/10-add-decision-api.md": {
+      "canonical_sha256": "6c8866d84b052d80cc01078fb36eb083cc07c8dcca147e63b2cde8a4794a4256",
+      "git_blob": "12568eaa9418a1288ee4de3be1a5d84491979061"
+    },
+    "prompts/10a-ask-about-chart.md": {
+      "canonical_sha256": "dc95a6df2b4ade4f1e0cd0bba5fba36f76c9ca0855c10728d08108cd14ac0bb2",
+      "git_blob": "50e3a141a2b31e2f866b6b83102257d49e5b13b2"
+    },
+    "prompts/11-add-agent-review.md": {
+      "canonical_sha256": "f48bd3f7ba62a305f11392d64c178eda71500aff0137e9a9ded2dcba246e0f50",
+      "git_blob": "de9560d1ec1e1a591434e0167dfe6433c3115874"
+    },
+    "prompts/12-apply-reviewed-paper-decision.md": {
+      "canonical_sha256": "e83adfc0d44edfce8e9eb84066639297ae3bfac41de8423d045befa662ed81a6",
+      "git_blob": "0e191c1628c8ee16377da35fc8484e0accde9bdf"
+    },
+    "prompts/13-add-live-speech.md": {
+      "canonical_sha256": "b547f1ec733a507758f28b1c778226a082c9f696c6ddfac36b0dbd03171adf64",
+      "git_blob": "74414569c05b9788ef0010da36746639f195cfba"
+    },
+    "prompts/14-automate-workstation-smoke-test.md": {
+      "canonical_sha256": "762394804c0eebb7241ad9df5ad26f60acc25531a817785600a219a5fe9d0137",
+      "git_blob": "a7dd29c554dd8a14554d8b374aa89e8e7ac5e961"
+    },
+    "prompts/data/sample-candles.csv": {
+      "canonical_sha256": "331afdd6729190444595cb8df1a02d3c213e16fc7521400797a110503df2dfa8",
+      "git_blob": "d90b9ad5ba070d7f37484a0018f0c2b899864d3f"
+    },
+    "report.md": {
+      "canonical_sha256": "7c52d44fb299612fc0f20330bf004ef1bf7af7635fa557e7f9845e3e986856d5",
+      "git_blob": "9b5eca129f8bf4e9041c8574ddea200aef28e629"
+    }
+  },
+  "schema_version": 1
+}

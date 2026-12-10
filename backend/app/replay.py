@@ -10,7 +10,7 @@ from time import monotonic
 from typing import TypedDict
 
 from .candles import form_current_candles
-from .observations import SCHEMA_VERSION, StoredObservation, decode_stored_observation
+from .observations import SUPPORTED_SCHEMA_VERSIONS, StoredObservation, decode_stored_observation
 from .timeframes import INTERVAL_MINUTES, HistoryResponse, Interval, aggregate_minutes, utc_text
 
 
@@ -92,6 +92,18 @@ class ReplayCursor:
         return max(0.0, (datetime.fromisoformat(upcoming.receipt_time_utc) - self.evaluated_at).total_seconds())
 
     def advance(self) -> HistoryResponse:
+        self._advance()
+        return self.frame()
+
+    def advance_to(self, position: int) -> HistoryResponse:
+        """Reveal a requested prefix using the same arrivals and render it once."""
+        if type(position) is not int or not self.position <= position <= self.count:
+            raise ReplaySelectionError("Choose a valid replay position.")
+        while self.position < position:
+            self._advance()
+        return self.frame()
+
+    def _advance(self) -> None:
         if self.position == self.count:
             raise ReplaySelectionError("Replay has reached the end of its selection.")
         event_id = self._event_ids[self.position]
@@ -109,7 +121,6 @@ class ReplayCursor:
         assert self.observation is not None
         self.evaluated_at = max(self.evaluated_at, datetime.fromisoformat(self.observation.receipt_time_utc))
         self.position += 1
-        return self.frame()
 
     def complete(self) -> HistoryResponse:
         if self.position != self.count:
@@ -158,10 +169,18 @@ class ReplayArchive:
             deadline = monotonic() + 2
             db.set_progress_handler(lambda: int(monotonic() >= deadline), 1000)
             db.execute("PRAGMA query_only = ON")
+            db.execute("PRAGMA foreign_keys = ON")
             db.execute("PRAGMA temp_store = MEMORY")
             db.execute("BEGIN")
-            if db.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            if version not in SUPPORTED_SCHEMA_VERSIONS:
                 raise ReplayUnavailable("The recording uses an unsupported schema.")
+            if version == 2:
+                from .migrations import MigrationError, validate_schema
+                try:
+                    validate_schema(db, versions=(2,))
+                except MigrationError as error:
+                    raise ReplayUnavailable("The recording uses an unsupported schema.") from error
             yield db
 
     def coverage(self) -> list[ReplayCoverage]:
