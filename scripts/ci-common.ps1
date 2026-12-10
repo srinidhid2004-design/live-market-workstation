@@ -218,7 +218,7 @@ except Exception:
     return $report
 }
 
-function Assert-CiBrowserPassed($Report, [ValidateSet(5,16)][int]$ExpectedTests = 16) {
+function Assert-CiBrowserPassed($Report, [ValidateSet(5,17)][int]$ExpectedTests = 17) {
     if ($null -eq $Report -or $Report.status -cne 'passed' -or $Report.total_tests -ne $ExpectedTests -or @($Report.tests).Count -ne $ExpectedTests -or @($Report.errors).Count -ne 0 -or $null -ne $Report.active_test -or $null -ne $Report.active_step) { throw 'browser_report_incomplete' }
     if (@($Report.tests | Where-Object { $_.status -cne 'passed' }).Count -ne 0 -or -not $Report.provenance.test_root_matches -or -not $Report.provenance.cwd_matches -or -not $Report.provenance.backend_python_inside_checkout) { throw 'browser_report_incomplete' }
 }
